@@ -1,0 +1,84 @@
+.meinys-encounter { display: block; padding: 10px 12px; background: var(--background-primary); border: 1px solid var(--background-modifier-border-hover); border-radius: var(--radius-m); font-size: var(--font-ui-medium); }
+.me-head, .me-foot, .me-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.me-head { min-height: 32px; margin-bottom: 8px; }
+.me-foot { margin-top: 10px; }
+.me-right { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.me-title { font-size: var(--font-ui-large); font-weight: var(--font-semibold); }
+.me-turn { color: var(--text-accent); font-weight: var(--font-semibold); }
+.me-muted { color: var(--text-muted); font-size: var(--font-ui-small); }
+.me-none { padding: 6px 0; }
+.me-error { white-space: pre-line; color: var(--text-error); font-size: var(--font-ui-small); }
+.me-error:empty { display: none; }
+.meinys-encounter button.me-icon { flex: none; width: 26px; height: 26px; padding: 4px; background: transparent; box-shadow: none; }
+.meinys-encounter button.me-icon:hover { background: var(--background-modifier-hover); }
+
+/* Planning */
+.me-party { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.me-member { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 8px; background: var(--background-secondary); border-radius: var(--radius-s); }
+.me-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.me-difficulty { padding: 1px 8px; border-radius: var(--radius-l); background: rgba(var(--me-rgb), 0.18); font-size: var(--font-ui-small); }
+.me-difficulty[data-level="low"] { --me-rgb: var(--color-green-rgb); }
+.me-difficulty[data-level="moderate"] { --me-rgb: var(--color-yellow-rgb); }
+.me-difficulty[data-level="high"] { --me-rgb: var(--color-orange-rgb); }
+.me-difficulty[data-level="extreme"] { --me-rgb: var(--color-red-rgb); }
+
+/* Table: themes style tables in notes in many ways, so everything that matters is set here */
+.me-scroll { overflow-x: auto; }
+.meinys-encounter table.me-table { width: 100%; min-width: 0; margin: 0; border-collapse: collapse; }
+.meinys-encounter table.me-table :is(th, td) { min-width: 0; padding: 3px 4px; border: none; border-bottom: 1px solid var(--background-modifier-border); background: transparent; text-align: start; vertical-align: middle; white-space: nowrap; font-size: var(--font-ui-medium); }
+.meinys-encounter table.me-table th { padding-inline: 8px; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-medium); }
+.meinys-encounter table.me-table th .me-cell { margin-inline-start: -4px; color: inherit; font-size: inherit; }
+.meinys-encounter table.me-table tr { background: transparent; }
+.meinys-encounter:not(.me-finished) table.me-table td:last-child { width: 30px; text-align: end; }
+.me-finished table.me-table td { padding: 5px 8px; }
+.meinys-encounter table.me-table tr > td:first-child { border-inline-start: 3px solid transparent; }
+.meinys-encounter table.me-table tr[data-kind="player"] > td:first-child { border-inline-start-color: var(--color-blue); }
+.meinys-encounter table.me-table tr[data-kind="ally"] > td:first-child { border-inline-start-color: var(--color-green); }
+.meinys-encounter table.me-table tr[data-kind="enemy"] > td:first-child { border-inline-start-color: var(--color-red); }
+.meinys-encounter table.me-table tr.is-active { background: var(--background-modifier-active-hover); }
+.meinys-encounter table.me-table tr.is-active .me-name { font-weight: var(--font-semibold); }
+.meinys-encounter table.me-table tr.is-down[data-kind="enemy"] { opacity: 0.55; }
+.meinys-encounter table.me-table tr.is-down[data-kind="enemy"] .me-name > :first-child { text-decoration: line-through; }
+/* Players and companions at 0 are dying, not dead */
+.meinys-encounter table.me-table tr.is-down:not([data-kind="enemy"]) .me-name > :first-child { color: var(--text-error); }
+.meinys-encounter table.me-table input[type="checkbox"] { display: block; margin: 0 4px; }
+.me-name .me-muted { margin-inline-start: 4px; }
+.meinys-encounter button.me-cell { justify-content: flex-start; min-width: 28px; height: 26px; padding: 2px 4px; border: none; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: var(--text-normal); font-size: inherit; font-weight: inherit; cursor: pointer; }
+.meinys-encounter button.me-cell:hover { background: var(--background-modifier-hover); }
+.meinys-encounter button.me-cell.me-empty { color: var(--text-faint); }
+.me-plain { padding: 0 4px; }
+.meinys-encounter input.me-input { width: 64px; height: 26px; padding: 2px 4px; font-size: inherit; }
+.meinys-encounter input.me-input.me-wide { width: 130px; }
+.me-hp { min-width: 72px; }
+.me-bar { height: 3px; margin: 0 4px 2px; border-radius: 2px; background: var(--background-modifier-border); overflow: hidden; }
+.me-bar > div { width: var(--me-share, 0); height: 100%; background: var(--color-green); }
+.me-bar[data-state="half"] > div { background: var(--color-orange); }
+.me-bar[data-state="low"] > div { background: var(--color-red); }
+.me-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 90px; }
+.meinys-encounter .me-chip { height: auto; padding: 1px 8px; border: none; border-radius: var(--radius-l); background: var(--background-modifier-hover); box-shadow: none; color: var(--text-normal); font-size: var(--font-ui-smaller); line-height: 1.5; }
+.meinys-encounter button.me-chip { cursor: pointer; }
+.meinys-encounter button.me-chip:hover { text-decoration: line-through; }
+
+.me-selection { position: sticky; bottom: 8px; z-index: 1; margin-top: 8px; padding: 8px; background: var(--background-secondary); border: 1px solid var(--background-modifier-border-hover); border-radius: var(--radius-m); }
+input.me-number { width: 84px; }
+.me-stats { margin-top: 12px; white-space: normal; }
+.me-stats .callout { margin: 0; }
+
+/* Obsidian's button for editing the code block would cover the menu at the top right */
+.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party) ~ :is(.embed-actions, .edit-block-button) { top: auto; bottom: 4px; }
+.cm-embed-block .me-foot { padding-inline-end: 28px; }
+
+/* Dialogs */
+body:not(.is-phone) .me-small-modal { width: 360px; }
+.me-small-modal input { width: 100%; }
+.me-rolls { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.me-roll { display: flex; align-items: center; gap: 8px; }
+.me-roll-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.me-roll input.me-number { width: 76px; }
+.me-roll input.me-mod { width: 48px; }
+.me-roll-total { width: 40px; font-variant-numeric: tabular-nums; }
+.me-choice-title { margin: 10px 0 4px; font-weight: var(--font-semibold); }
+.me-choice { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.me-choice label, .me-bonus { display: inline-flex; align-items: center; gap: 6px; }
+.me-bonus { margin-top: 12px; }
+.me-sum { margin-top: 12px; font-size: var(--font-ui-large); font-weight: var(--font-semibold); }

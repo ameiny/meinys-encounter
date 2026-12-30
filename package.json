@@ -1,0 +1,22 @@
+{
+  "name": "meinys-encounter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --external:electron --format=cjs --target=es2020 --minify --outfile=main.js",
+    "test": "esbuild src/encounter.test.ts --bundle --platform=node --outfile=.test/encounter.test.js && node --test .test/encounter.test.js",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.16.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0"
+  },
+  "license": "MIT",
+  "description": "Plan and run D&D encounters inside your notes: initiative, hit points, conditions and XP.",
+  "author": "Meiny"
+}
