@@ -10,6 +10,7 @@
 .me-error { white-space: pre-line; color: var(--text-error); font-size: var(--font-ui-small); }
 .me-error:empty { display: none; }
 .meinys-encounter button.me-icon { flex: none; width: 26px; height: 26px; padding: 4px; background: transparent; box-shadow: none; }
+.meinys-encounter button.me-icon:disabled { opacity: 0.3; pointer-events: none; }
 .meinys-encounter button.me-icon:hover { background: var(--background-modifier-hover); }
 
 /* Planning */
@@ -65,8 +66,93 @@ input.me-number { width: 84px; }
 .me-stats .callout { margin: 0; }
 
 /* Obsidian's button for editing the code block would cover the menu at the top right */
-.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party) ~ :is(.embed-actions, .edit-block-button) { top: auto; bottom: 4px; }
+.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party, .block-language-encounter-enemy) ~ :is(.embed-actions, .edit-block-button) { top: auto; bottom: 4px; }
 .cm-embed-block .me-foot { padding-inline-end: 28px; }
+.cm-embed-block .me-sheet .is-collapsed .me-right { margin-inline-end: 24px; }
+.cm-embed-block > .block-language-encounter-enemy:has(.is-collapsed) ~ :is(.embed-actions, .edit-block-button) { bottom: calc(50% - 13px); }
+
+/* Editable stat block: looks like the callout, which it also uses for its style */
+.meinys-encounter.me-sheet { padding: 0; border: none; background: transparent; font-size: inherit; }
+/* Obsidian's own colors in here, so that everything it styles fits the sheet */
+.me-sheet .callout {
+	--text-normal: var(--me-sheet-text);
+	--text-muted: rgba(var(--me-sheet-accent-rgb), 0.85);
+	--text-faint: rgba(var(--me-sheet-accent-rgb), 0.65);
+	--icon-color: var(--me-sheet-accent);
+	--icon-color-hover: var(--me-sheet-accent);
+	--background-modifier-hover: rgba(var(--me-sheet-accent-rgb), 0.14);
+	--text-selection: rgba(var(--me-sheet-accent-rgb), 0.35);
+	--caret-color: var(--me-sheet-accent);
+	margin: 0;
+}
+.me-sheet .callout-title { align-items: center; padding-inline-end: 8px; cursor: pointer; }
+.meinys-encounter.me-sheet button.me-fold { flex: none; width: 22px; height: 22px; padding: 2px; background: transparent; box-shadow: none; }
+.me-sheet .me-fold .svg-icon { transition: transform 100ms ease-in-out; }
+.me-sheet .is-collapsed .me-fold .svg-icon { transform: rotate(-90deg); }
+.me-sheet .callout-content { overflow-x: visible; }
+
+/* Values */
+.me-sheet .me-line { min-height: 24px; line-height: 24px; }
+.me-sheet .me-label { font-weight: var(--bold-weight); }
+.meinys-encounter.me-sheet :is(.me-label, .me-entry-head) a { font-weight: inherit; }
+.meinys-encounter.me-sheet button.me-cell { min-width: 22px; height: auto; min-height: 22px; padding: 0 4px; color: inherit; line-height: inherit; white-space: normal; text-align: start; }
+.me-rich { padding: 0 4px; border-radius: var(--radius-s); cursor: pointer; }
+.me-rich:hover { background: var(--background-modifier-hover); }
+/* The padding closes the gaps between lines, where clicks would get lost */
+.me-sheet .me-line .me-rich { display: inline; padding-block: 3px; }
+.me-sheet .me-line .me-rich p { display: inline; margin: 0; }
+.meinys-encounter.me-sheet button.me-cell.me-empty { color: var(--text-faint); font-weight: normal; }
+.me-sheet .me-line > :is(.me-cell, .me-input):not(.me-tight) { margin-inline-start: 2px; }
+.me-sheet .me-line > .me-label + .me-tight { margin-inline-start: 5px; }
+.me-sheet .me-rich + .me-auto { margin-inline-start: -4px; }
+.me-sheet .me-line.me-type { margin: 2px 0 6px; }
+.me-sheet .me-type { font-style: italic; }
+.me-sheet .me-type :is(.me-cell, .me-input) { font-style: inherit; }
+.me-sheet .me-line.me-type > :is(.me-cell, .me-input):not(.me-tight) { margin-inline-start: -4px; }
+.me-sheet .me-entry-head { margin-inline-start: -4px; }
+.meinys-encounter.me-sheet .me-line button.me-tight { min-width: 0; padding: 0 1px; }
+.me-sheet .me-table { overflow-x: auto; }
+.me-sheet table { width: auto; }
+.me-sheet td button.me-cell { justify-content: center; }
+/* The dot from character sheets: filled if proficient. The area to hit is larger than the dot. */
+.me-sheet td:has(> .me-proficient) { position: relative; }
+.meinys-encounter.me-sheet button.me-proficient { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; display: flex; align-items: center; justify-content: center; width: 14px; height: auto; padding: 0; border: none; background: transparent; box-shadow: none; cursor: pointer; }
+.me-proficient::before { content: ""; width: 7px; height: 7px; border: 1px solid var(--me-sheet-accent); border-radius: 50%; }
+.me-proficient[aria-pressed="true"]::before { background: var(--me-sheet-accent); }
+.me-sheet h4 { display: flex; align-items: center; text-transform: uppercase; }
+.me-sheet .me-entry { margin-bottom: 8px; }
+.me-sheet .me-entry-head { display: flex; align-items: center; min-height: 26px; font-weight: var(--bold-weight); }
+.meinys-encounter.me-sheet .callout .me-entry-head p { margin: 0; }
+.meinys-encounter.me-sheet .me-entry blockquote { margin: 3px 0 0 4px; }
+.me-sheet :is(h4, .me-entry-head) > :nth-child(1 of .me-icon) { margin-inline-start: 8px; }
+.me-sheet .me-entry blockquote p { margin: 0.2em 0; }
+
+/* Inputs take the place of the text, so that nothing moves */
+.me-sheet .me-line:has(.me-input) { display: flex; align-items: baseline; }
+.me-sheet .me-line:has(.me-input) > * { flex: none; }
+.meinys-encounter.me-sheet .me-input { height: 24px; min-height: 0; padding: 0 4px; border: none; border-radius: var(--radius-s); background: rgba(var(--me-sheet-accent-rgb), 0.12); box-shadow: inset 0 0 0 1px rgba(var(--me-sheet-accent-rgb), 0.6); color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; }
+.meinys-encounter.me-sheet .me-input::placeholder { color: var(--text-faint); font-weight: normal; }
+.meinys-encounter.me-sheet input.me-input { width: 56px; max-width: 100%; }
+.meinys-encounter.me-sheet input.me-input.me-wide { flex: 0 1 auto; width: 240px; min-width: 0; }
+@supports (field-sizing: content) {
+	.meinys-encounter.me-sheet input.me-input { field-sizing: content; width: auto; min-width: 36px; }
+	.meinys-encounter.me-sheet input.me-input.me-wide { width: auto; min-width: min(180px, 50%); }
+}
+.meinys-encounter.me-sheet td input.me-input { width: 34px; min-width: 0; height: 22px; padding: 0 2px; text-align: center; }
+.meinys-encounter.me-sheet textarea.me-long { display: block; width: 100%; height: var(--me-height, calc(var(--me-lines, 2) * 1.5em + 8px)); max-height: 60vh; padding: 4px; line-height: 1.5; resize: none; }
+.me-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.meinys-encounter.me-sheet :is(button, .me-rich):focus-visible { box-shadow: 0 0 0 2px rgba(var(--me-sheet-accent-rgb), 0.6); }
+.cm-embed-block > .block-language-encounter-enemy ~ :is(.embed-actions, .edit-block-button) { --icon-color: var(--me-sheet-accent); color: var(--me-sheet-accent); }
+@media (hover: hover) {
+	.me-sheet .me-proficient[aria-pressed="false"]:not(:hover, :focus-visible)::before { opacity: 0; }
+	.me-sheet tr:hover .me-proficient[aria-pressed="false"]:not(:hover)::before { opacity: 0.45; }
+	.me-sheet :is(.me-entry-head, h4) .me-icon { opacity: 0; }
+	.me-sheet :is(.me-entry-head, h4):hover .me-icon, .me-sheet .me-icon:focus-visible { opacity: 1; }
+}
+.me-convert { margin-inline: auto 28px; padding: 2px 4px; background: transparent; box-shadow: none; color: inherit; }
+:is(.me-stats, .modal, .internal-embed, .print) .me-convert { display: none; }
+.me-preview { max-height: 50vh; overflow-y: auto; }
 
 /* Dialogs */
 body:not(.is-phone) .me-small-modal { width: 360px; }
@@ -82,3 +168,28 @@ body:not(.is-phone) .me-small-modal { width: 360px; }
 .me-choice label, .me-bonus { display: inline-flex; align-items: center; gap: 6px; }
 .me-bonus { margin-top: 12px; }
 .me-sum { margin-top: 12px; font-size: var(--font-ui-large); font-weight: var(--font-semibold); }
+
+/* Stat blocks: any callout of the type "statblock". Snippets are loaded later, so they can still change all of this. */
+.theme-dark { --me-sheet-bg: #1e1414; --me-sheet-text: #e8d5d5; --me-sheet-accent: #e08a8a; --me-sheet-accent-rgb: 224, 138, 138; --me-sheet-border: rgba(180, 50, 50, 0.5); }
+.theme-light { --me-sheet-bg: #fdf6ee; --me-sheet-text: #33211f; --me-sheet-accent: #8a1515; --me-sheet-accent-rgb: 138, 21, 21; --me-sheet-border: rgba(138, 21, 21, 0.45); }
+.callout[data-callout="statblock"] { --callout-color: 138, 21, 21; --callout-icon: lucide-swords; background-color: var(--me-sheet-bg); border: 1px solid var(--me-sheet-border); border-radius: 6px; color: var(--me-sheet-text); }
+.callout[data-callout="statblock"] .callout-title { color: var(--me-sheet-accent); font-size: 1.05em; font-weight: bold; }
+.callout[data-callout="statblock"] .callout-content { padding: 0.3em 1em 0.6em; }
+.callout[data-callout="statblock"] p { margin: 0.4em 0 0.2em; }
+.callout[data-callout="statblock"] ul { margin-top: 0; margin-bottom: 0.4em; padding-inline-start: 0.4em; }
+.callout[data-callout="statblock"] li { margin-bottom: 0.15em; }
+.callout[data-callout="statblock"] li::marker { color: var(--me-sheet-accent); }
+.callout[data-callout="statblock"] table { margin: 1em 0; border-collapse: collapse; }
+.callout[data-callout="statblock"] :is(th, td) { padding: 0.2em 0.6em; border: 1px solid rgba(var(--me-sheet-accent-rgb), 0.3); text-align: center; }
+/* Obsidian colors every other column, nth-child(n) is only there to outweigh that */
+.callout[data-callout="statblock"] table thead tr > th:nth-child(n) { background-color: rgba(138, 21, 21, 0.2); color: var(--me-sheet-accent); }
+.callout[data-callout="statblock"] hr { margin: 1em 0 0.4em; border-color: rgba(var(--me-sheet-accent-rgb), 0.3); }
+.callout[data-callout="statblock"] a.internal-link { border-bottom: 1px dotted rgba(var(--me-sheet-accent-rgb), 0.6); color: var(--me-sheet-accent); text-decoration: none; }
+.callout[data-callout="statblock"] a.internal-link:hover { border-bottom-style: solid; }
+.callout[data-callout="statblock"] a.internal-link.is-unresolved { border-bottom-style: dashed; color: rgba(var(--me-sheet-accent-rgb), 0.6); }
+/* Terms with an explanation look the same, whether there is a note about them or not */
+.callout[data-callout="statblock"] .me-term, .callout[data-callout="statblock"] a.internal-link.me-term.is-unresolved { border-bottom: 1px dotted rgba(var(--me-sheet-accent-rgb), 0.6); color: var(--me-sheet-accent); opacity: 1; filter: none; }
+.callout[data-callout="statblock"] :is(span, a.is-unresolved).me-term { cursor: help; }
+.callout[data-callout="statblock"] h4 { margin-top: 0; margin-bottom: 0.5em; color: var(--me-sheet-accent); }
+.callout[data-callout="statblock"] h4 + :is(p, ul, ol) { margin-top: 0; }
+.callout[data-callout="statblock"] blockquote { margin-top: 0; padding-inline-start: 0.8em; border-inline-start: 3px solid var(--me-sheet-accent); }

@@ -1,15 +1,17 @@
 import { MarkdownPostProcessorContext, Notice } from "obsidian";
-import { Block, Field } from "./block";
 import { enterHp, Fighter, move, PARTY, remove } from "./encounter";
+import { Field, FighterBlock } from "./fighter-block";
 import { number, t } from "./i18n";
 import type MeinysEncounter from "./main";
 
 export const hpText = (f: Fighter) => (f.maxHp === null ? "" : `${f.hp ?? f.maxHp}/${f.maxHp}${f.tempHp ? ` +${f.tempHp}` : ""}`);
 
-export class PartyBlock extends Block {
+export class PartyBlock extends FighterBlock {
 	constructor(plugin: MeinysEncounter, el: HTMLElement, source: string, ctx: MarkdownPostProcessorContext) {
-		super(plugin, el, source, ctx, PARTY, "player");
+		super(plugin, el, source, ctx, PARTY);
 	}
+
+	protected get kind() { return "player" as const; }
 
 	protected enter(f: Fighter, field: Field, value: string) {
 		if (field !== "hp") return this.enterCommon(f, field, value);
@@ -26,7 +28,7 @@ export class PartyBlock extends Block {
 	protected draw(root: HTMLElement) {
 		const head = root.createDiv("me-head");
 		head.createDiv({ cls: "me-title", text: t.party });
-		this.undoButton(head.createDiv("me-right"));
+		this.undoButtons(head.createDiv("me-right"));
 
 		const { fighters } = this.data;
 		if (fighters.length) {

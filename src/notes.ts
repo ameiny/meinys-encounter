@@ -1,7 +1,9 @@
 import { App, MarkdownView, normalizePath, TFile } from "obsidian";
-import { Encounter, firstBlock, isEnemy, PARTY, parse, parseStats, replaceBlock, Stats } from "./encounter";
+import { Encounter, firstBlock, isEnemy, PARTY, parse, parseStats, replaceBlock, statblock, Stats } from "./encounter";
+import { lang } from "./i18n";
+import { noteSheet, Sheet, sheetStats, toCallout } from "./sheet";
 
-export interface Note { file: TFile; text: string; stats: Stats; party: Encounter | null }
+export interface Note { file: TFile; text: string; stats: Stats; enemy: boolean; sheet: Sheet | null; party: Encounter | null }
 
 /** Notes stay in memory until they change, so that blocks can be drawn without waiting */
 const cache = new Map<string, { mtime: number; note: Note }>();
@@ -22,7 +24,8 @@ export async function loadFile(app: App, file: TFile): Promise<Note> {
 	if (hit && hit.mtime === mtime) return hit.note;
 	const text = await app.vault.cachedRead(file);
 	const party = firstBlock(text, PARTY);
-	const note = { file, text, stats: parseStats(text), party: party === null ? null : parse(party, "player") };
+	const sheet = noteSheet(text);
+	const note = { file, text, sheet, stats: sheet ? sheetStats(sheet) : parseStats(text), enemy: sheet !== null || isEnemy(text), party: party === null ? null : parse(party, "player") };
 	cache.set(file.path, { mtime, note });
 	return note;
 }
@@ -32,23 +35,19 @@ export async function load(app: App, link: string, from: string): Promise<Note |
 	return file && loadFile(app, file);
 }
 
-/** All notes with a stat block */
+/** Names of values become links if there is a note about them */
+export const term = (app: App, path: string) => (word: string) => (resolve(app, word, path) ? `[[${word}]]` : word);
+
+/** The stat block as Markdown, whichever format the note uses */
+export const noteStatblock = (app: App, { file, text, sheet }: Note) => (sheet ? toCallout(sheet, file.basename, lang, term(app, file.path)) : statblock(text));
+
+/** All notes with a stat block, in these folders or everywhere */
 export async function enemies(app: App, folders: string[]): Promise<Note[]> {
 	const all = app.vault.getMarkdownFiles();
-	const inside = (test: (folder: string) => boolean) => all.filter((f) => {
-		for (let folder = f.parent; folder && !folder.isRoot(); folder = folder.parent) if (test(folder.path)) return true;
-		return false;
-	});
-	let files = all;
-	if (folders.length) {
-		const paths = new Set(folders.map((f) => normalizePath(f).toLowerCase()));
-		files = inside((path) => paths.has(path.toLowerCase()));
-	} else {
-		const found = inside((path) => /b(estiar|eastiar)/i.test(path.split("/").pop() ?? ""));
-		if (found.length) files = found;
-	}
+	const inside = folders.map((f) => `${normalizePath(f).toLowerCase()}/`);
+	const files = inside.length ? all.filter((f) => inside.some((folder) => f.path.toLowerCase().startsWith(folder))) : all;
 	const notes = await Promise.all(files.map((f) => loadFile(app, f)));
-	return notes.filter((n) => isEnemy(n.stats));
+	return notes.filter((n) => n.enemy);
 }
 
 /** All notes with a party */
@@ -74,11 +73,11 @@ export const readNow = (app: App, file: TFile) => {
 	return editor ? Promise.resolve(editor.getValue()) : app.vault.read(file);
 };
 
-/** Replaces a block in a note. Throws if it is not there anymore. */
-export async function writeBlock(app: App, path: string, language: string, line: number | null, before: string, after: string, el?: HTMLElement) {
+/** Changes the text of a note. `change` returns null if the text isn't what it expects, which throws. */
+export async function changeNote(app: App, path: string, change: (text: string) => string | null, el?: HTMLElement) {
 	const replace = (text: string) => {
-		const next = replaceBlock(text, language, line, before, after);
-		if (next === null) throw new Error("Code block not found");
+		const next = change(text);
+		if (next === null) throw new Error("Block not found");
 		return next;
 	};
 	const editor = findEditor(app, path, el);
@@ -97,3 +96,7 @@ export async function writeBlock(app: App, path: string, language: string, line:
 	if (!(file instanceof TFile)) throw new Error("Note not found");
 	await app.vault.process(file, replace);
 }
+
+/** Replaces the content of a block in a note */
+export const writeBlock = (app: App, path: string, language: string, line: number | null, before: string, after: string, el?: HTMLElement) =>
+	changeNote(app, path, (text) => replaceBlock(text, language, line, before, after), el);

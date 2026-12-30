@@ -226,7 +226,7 @@ export function rename(e: Encounter, f: Fighter, name: string): boolean {
 
 // ---------- Stat blocks ----------
 
-const CR_XP: Record<string, number> = {
+export const CR_XP: Record<string, number> = {
 	"0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900, "9": 5000, "10": 5900,
 	"11": 7200, "12": 8400, "13": 10000, "14": 11500, "15": 13000, "16": 15000, "17": 18000, "18": 20000, "19": 22000, "20": 25000,
 	"21": 33000, "22": 41000, "23": 50000, "24": 62000, "25": 75000, "26": 90000, "27": 105000, "28": 120000, "29": 135000, "30": 155000,
@@ -241,18 +241,31 @@ function readStats(text: string): Stats {
 		const m = pattern.exec(plain);
 		return m && toNumber(m[1]);
 	};
-	const cr = /^(?:HG|CR|Herausforderungsgrad|Challenge(?: Rating)?)\s*:?\s*(\d+(?:\/\d+)?)(.*)$/im.exec(plain);
-	const inCr = cr && (/([\d.,]*\d)\s*(?:EP|XP)\b/i.exec(cr[2]) ?? /\b(?:EP|XP)\s*:?\s*([\d.,]*\d)/i.exec(cr[2]));
+	const cr = /^(?:HG|CR|Herausforderungsgrad|Challenge(?: Rating)?)[ \t]*:?[ \t]*(\d+(?: \d+)?(?:\/\d+)?)(.*)$/im.exec(plain);
+	const inCr = cr && (/([\d.,]*\d)\s*(?:EP|XP)\b/i.exec(cr[2]) ?? /\b(?:EP|XP)[ \t]*:?[ \t]*([\d.,]*\d)/i.exec(cr[2]));
 	return {
 		cr: cr?.[1] ?? null,
-		xp: (inCr ? toNumber(inCr[1]) : null) ?? number(/^(?:EP|XP)\s*:?\s*([\d.,]*\d)/im) ?? (cr ? CR_XP[cr[1]] ?? null : null),
-		ac: number(/^(?:RK|AC|Rüstungsklasse|Armor Class)(?:\s*\(\w+\))?\s*:?\s*(\d+)/im),
-		hp: number(/^(?:TP|HP|Trefferpunkte|Hit Points)(?:\s*\(\w+\))?\s*:?\s*([\d.,]*\d)/im),
-		mod: number(/^(?:(?:AC|RK)\b.*\s)?Initiative\s*:?\s*([+\-−–]?\d+)/im),
+		xp: (inCr ? toNumber(inCr[1]) : null) ?? number(/^(?:EP|XP)[ \t]*:?[ \t]*([\d.,]*\d)/im) ?? (cr ? CR_XP[cr[1]] ?? null : null),
+		ac: number(/^(?:RK|AC|Rüstungsklasse|Armor Class)(?:[ \t]*\(\w+\))?[ \t]*:?[ \t]*(\d+)/im),
+		hp: number(/^(?:TP|HP|Trefferpunkte|Hit Points)(?:[ \t]*\(\w+\))?[ \t]*:?[ \t]*([\d.,]*\d)/im),
+		mod: number(/^(?:(?:AC|RK)\b.*\s)?Initiative[ \t]*:?[ \t]*([+\-−–]?\d+)/im),
 	};
 }
 
-/** The callout with the values, unfolded, or the whole note */
+/** This callout is what marks a note as an enemy */
+const SHEET = /^>\s*\[!statblock\]/i;
+
+/** The callout exactly as it is in the note */
+export function statblockCallout(note: string): string | null {
+	const lines = note.split("\n");
+	const start = lines.findIndex((l) => SHEET.test(l));
+	if (start < 0) return null;
+	let end = start + 1;
+	while (end < lines.length && lines[end].startsWith(">")) end++;
+	return lines.slice(start, end).join("\n").replace(/\r$/, "");
+}
+
+/** The stat block, unfolded. Notes without the callout: another one with the values, or the whole note. */
 export function statblock(note: string): string {
 	const lines = note.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").split(/\r?\n/);
 	for (let i = 0; i < lines.length; i++) {
@@ -261,7 +274,7 @@ export function statblock(note: string): string {
 		while (end < lines.length && lines[end].startsWith(">") && !/^>\s*\[!/.test(lines[end])) end++;
 		const block = lines.slice(i, end).join("\n");
 		const { hp, ac } = readStats(block);
-		if (hp !== null && ac !== null) return block.replace(/^(>\s*\[![^\]]+\])[-+]/, "$1").replace(/^>\s*\^[\w-]+\s*$/m, ">");
+		if (SHEET.test(block) || (hp !== null && ac !== null)) return block.replace(/^(>\s*\[![^\]]+\])[-+]/, "$1").replace(/^>\s*\^[\w-]+\s*$/m, ">");
 		i = end - 1;
 	}
 	return lines.join("\n").trim();
@@ -274,7 +287,11 @@ export function parseStats(note: string): Stats {
 	return { hp: block.hp ?? all.hp, ac: block.ac ?? all.ac, xp: block.xp ?? all.xp, mod: block.mod ?? all.mod, cr: block.cr ?? all.cr };
 }
 
-export const isEnemy = (stats: Stats) => stats.hp !== null && stats.ac !== null;
+/** A stat block that isn't filled in yet counts as well */
+export function isEnemy(note: string): boolean {
+	const stats = parseStats(note);
+	return SHEET.test(statblock(note)) || (stats.hp !== null && stats.ac !== null);
+}
 
 /** What isn't set in the encounter comes from the stat block */
 export function withStats(f: Fighter, stats: Stats | undefined): Fighter {
@@ -512,8 +529,8 @@ export function firstBlock(text: string, language: string): string | null {
 	return findBlocks(text.split(/\r?\n/), language)[0]?.source ?? null;
 }
 
-/** Replaces the block with the content `before`. `line` decides between several; null if it can't be found. */
-export function replaceBlock(text: string, language: string, line: number | null, before: string, after: string): string | null {
+/** Replaces the block with the content `before`, or with `whole` the block including its fences. `line` decides between several; null if it can't be found. */
+export function replaceBlock(text: string, language: string, line: number | null, before: string, after: string, whole = false): string | null {
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const lines = text.split(/\r?\n/);
 	const same = (s: string) => s.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd();
@@ -521,6 +538,6 @@ export function replaceBlock(text: string, language: string, line: number | null
 	const hit = found.find((b) => b.start === line) ?? (found.length === 1 ? found[0] : null);
 	if (!hit) return null;
 	const body = after.trim() ? after.trimEnd().split("\n") : [];
-	lines.splice(hit.start + 1, hit.end - hit.start - 1, ...body.map((l) => (hit.prefix + l).trimEnd()));
+	lines.splice(whole ? hit.start : hit.start + 1, hit.end - hit.start + (whole ? 1 : -1), ...body.map((l) => (hit.prefix + l).trimEnd()));
 	return lines.join(eol);
 }

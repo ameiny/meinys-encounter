@@ -1,4 +1,4 @@
-import { App, Modal, prepareFuzzySearch, SearchResult, SuggestModal, TextComponent, TFile } from "obsidian";
+import { App, Component, MarkdownRenderer, Modal, prepareFuzzySearch, SearchResult, SuggestModal, TextComponent, TFile } from "obsidian";
 import { clean, cleanName, Fighter, isDown, signed, toNumber, totalXp, typeOf } from "./encounter";
 import { CONDITIONS, number, t } from "./i18n";
 import type { Note } from "./notes";
@@ -16,6 +16,29 @@ export class ConfirmModal extends Modal {
 		});
 		row.createEl("button", { text: t.cancel }).addEventListener("click", () => this.close());
 	}
+}
+
+/** Shows the new stat block before the old one is replaced */
+export class ConvertModal extends Modal {
+	private component = new Component();
+
+	constructor(app: App, private markdown: string, private path: string, private missing: string[], private confirm: () => void) { super(app); }
+
+	onOpen() {
+		this.component.load();
+		this.titleEl.setText(t.convertTitle);
+		this.contentEl.createEl("p", { cls: "me-muted", text: t.convertHint });
+		if (this.missing.length) this.contentEl.createEl("p", { cls: "me-error", text: t.convertLost(this.missing.join(", ")) });
+		void MarkdownRenderer.render(this.app, this.markdown, this.contentEl.createDiv("me-preview markdown-rendered"), this.path, this.component);
+		const row = this.contentEl.createDiv("modal-button-container");
+		row.createEl("button", { text: t.convertButton, cls: "mod-cta" }).addEventListener("click", () => {
+			this.close();
+			this.confirm();
+		});
+		row.createEl("button", { text: t.cancel }).addEventListener("click", () => this.close());
+	}
+
+	onClose() { this.component.unload(); }
 }
 
 /** Asks for a single line of text. `submit` returns false if it can't be used. */
@@ -206,7 +229,7 @@ export class EnemyModal extends SuggestModal<EnemyChoice> {
 		el.createDiv({ text: times + (note ? name : t.withoutNote(name)) });
 		if (!note) return;
 		const { cr, hp, ac, xp } = note.stats;
-		const values = [cr && `${t.hp === "TP" ? "HG" : "CR"} ${cr}`, `${t.hp} ${hp ?? "–"}`, `${t.ac} ${ac ?? "–"}`, xp !== null && `${number(xp)} ${t.xp}`];
+		const values = [cr && `${t.cr} ${cr}`, `${t.hp} ${hp ?? "–"}`, `${t.ac} ${ac ?? "–"}`, xp !== null && `${number(xp)} ${t.xp}`, note.file.parent?.name];
 		el.createEl("small", { cls: "me-muted", text: values.filter(Boolean).join(" · ") });
 	}
 

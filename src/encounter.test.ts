@@ -44,7 +44,12 @@ void test("reads values with other formats", () => {
 	assert.deepEqual(parseStats("---\nrk: 12\ntp: 30\nhg: 1/2\ninitiative: 3\n---\nText"), { hp: 30, ac: 12, xp: 100, mod: 3, cr: "1/2" });
 });
 void test("overview notes are not enemies", () => {
-	assert.equal(isEnemy(parseStats("| Name | [[HG]] | [[RK]] | [[TP]] |\n|---|---|---|---|\n| [[Goblin-Boss]] | 1 | 17 | 21 |")), false);
+	assert.equal(isEnemy("| Name | [[HG]] | [[RK]] | [[TP]] |\n|---|---|---|---|\n| [[Goblin-Boss]] | 1 | 17 | 21 |"), false);
+});
+void test("the callout alone marks an enemy", () => {
+	assert.ok(isEnemy("> [!statblock] X\n> **TP:** –"));
+	assert.ok(isEnemy(BOSS));
+	assert.equal(parseStats("**TP:**\n21 Goblins").hp, null);
 });
 void test("stat block is cut out and unfolded", () => {
 	const s = statblock(BOSS);

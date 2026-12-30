@@ -1,19 +1,21 @@
 import { Component, Keymap, MarkdownPostProcessorContext, MarkdownRenderer, Notice, TFile } from "obsidian";
-import { Block, Field } from "./block";
 import {
 	addStatus, budget, concentrationDc, copy, damage, difficulty, ENCOUNTER, enterHp, Fighter, firstBlock, freeName, heal, isColumnName, isDown, linkName, move, newFighter, parse,
-	PARTY, place, remove, reset, serialize, signed, start, statblock, step, toNumber, totalXp, typeOf, updateParty, withStats,
+	PARTY, place, remove, reset, serialize, signed, start, step, toNumber, totalXp, typeOf, updateParty, withStats,
 } from "./encounter";
+import { Field, FighterBlock } from "./fighter-block";
 import { isConcentration, lang, number, t } from "./i18n";
 import { ConfirmModal, EnemyChoice, EnemyModal, FinishModal, InitiativeModal, Outcome, PartyModal, StatusModal, TextModal } from "./modals";
-import { enemies, load, parties, peek, readNow, resolve, writeBlock } from "./notes";
+import { enemies, load, noteStatblock, parties, peek, readNow, resolve, writeBlock } from "./notes";
 import { hpText } from "./party-block";
 import type MeinysEncounter from "./main";
 
-export class EncounterBlock extends Block {
+export class EncounterBlock extends FighterBlock {
 	constructor(plugin: MeinysEncounter, el: HTMLElement, source: string, ctx: MarkdownPostProcessorContext) {
-		super(plugin, el, source, ctx, ENCOUNTER, "enemy");
+		super(plugin, el, source, ctx, ENCOUNTER);
 	}
+
+	protected get kind() { return "enemy" as const; }
 
 	private get planning() { return this.data.round === 0; }
 	private get finished() { return this.data.result !== null; }
@@ -112,7 +114,7 @@ export class EncounterBlock extends Block {
 			this.button(head, t.chooseParty, () => void this.chooseParty());
 		}
 		const right = head.createDiv("me-right");
-		this.undoButton(right);
+		this.undoButtons(right);
 		this.icon(right, "more-vertical", t.menu, (e) => this.showMenu(e, (menu) => {
 			menu.addItem((i) => i.setTitle(t.newAlly).setIcon("user-plus").onClick(() => this.askName("ally")));
 			menu.addItem((i) => i.setTitle(t.addColumn).setIcon("columns-3").onClick(() => this.addColumn()));
@@ -162,7 +164,7 @@ export class EncounterBlock extends Block {
 		}
 		const right = head.createDiv("me-right");
 		if (this.running) {
-			this.undoButton(right);
+			this.undoButtons(right);
 			this.icon(right, "chevron-left", t.previous, () => this.turn(-1));
 			this.button(right, t.next, () => this.turn(1), "mod-cta");
 		}
@@ -263,7 +265,7 @@ export class EncounterBlock extends Block {
 
 	private drawName(td: HTMLElement, f: Fighter) {
 		td.addClass("me-name");
-		if (this.session.edit?.name === f.name && this.session.edit.field === "name") {
+		if (this.isEditing(f.name, "name")) {
 			this.cell(td, f, "name", f.name, t.name);
 			return;
 		}
@@ -381,7 +383,7 @@ export class EncounterBlock extends Block {
 				void this.app.workspace.openLinkText(a.getAttribute("data-href") ?? a.getAttribute("href") ?? "", note.file.path, Keymap.isModEvent(e));
 			});
 			session.stats = { key, el, component };
-			void MarkdownRenderer.render(this.app, statblock(note.text), el, note.file.path, component);
+			void MarkdownRenderer.render(this.app, noteStatblock(this.app, note), el, note.file.path, component);
 		}
 		box.appendChild(session.stats.el);
 	}
@@ -530,6 +532,7 @@ export class EncounterBlock extends Block {
 		this.change((e) => (e.result = receivers.length ? t.result(number(total), number(share), receivers.join(", ")) : t.resultNobody(number(total))));
 		// The party has its XP now; ending the fight a second time would count them twice
 		this.session.undo = [];
+		this.session.redo = [];
 		this.render();
 	}
 }

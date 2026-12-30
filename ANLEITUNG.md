@@ -8,28 +8,48 @@
 
 ## Wie alles zusammenhängt
 
-Gruppe und Encounter sind Codeblöcke in ganz normalen Notizen. Drumherum kann beliebiger Text stehen.
+Spielergruppe und Begegnung sind Codeblöcke in ganz normalen Notizen. Drumherum kann beliebiger Text stehen. Die Blöcke heißen in jeder Sprache `encounter` und `encounter-party`, damit Notizen auch nach einem Sprachwechsel funktionieren.
 
-- Die **Gruppe** steht einmal pro Kampagne in einer eigenen Notiz.
-- Jeder **Encounter** verweist mit der Zeile `Gruppe: [[Name der Notiz]]` darauf. Das Personen-Symbol neben dem Namen wechselt die Gruppe.
+- Die **Spielergruppe** steht einmal pro Kampagne in einer eigenen Notiz.
+- Jede **Begegnung** verweist mit der Zeile `Gruppe: [[Name der Notiz]]` darauf. Das Personen-Symbol neben dem Namen wechselt die Gruppe.
 - Beim Planen kommen die Werte immer frisch aus der Gruppen-Notiz.
-- **Kampf starten** kopiert die Mitglieder in den Encounter. Ab dann ändert der Kampf nur diese Kopie.
+- **Kampf starten** kopiert die Mitglieder in die Begegnung. Ab dann ändert der Kampf nur diese Kopie.
 - **Kampf beenden** schreibt TP und EP zurück in die Gruppen-Notiz.
 
 ## Anlegen
 
-- **Neue Notiz:** Rechtsklick auf einen Ordner, dann **Neuer Encounter** oder **Neue Gruppe**.
-- **In einer vorhandenen Notiz:** Rechtsklick in den Text, dann **Einfügen > Encounter** oder **Einfügen > Encounter-Gruppe**. Die Befehlspalette kann das auch.
+- **Neue Notiz:** Rechtsklick auf einen Ordner, dann **Neue Begegnung**, **Neuer Gegner** oder **Neue Spielergruppe**.
+- **In einer vorhandenen Notiz:** Rechtsklick in den Text, dann **Einfügen > Begegnung**, **Gegner** oder **Spielergruppe**. Die Befehlspalette kann das auch.
 
-Neue Encounter starten mit der zuletzt gewählten oder angelegten Gruppe.
+Neue Begegnungen starten mit der zuletzt gewählten oder angelegten Gruppe.
 
 ## Gruppe pflegen
 
 Gruppe anlegen, dann Spieler und Begleiter mit Stufe, RK, TP und EP eintragen. `Tab` springt ins nächste Feld. **Lange Rast** füllt alle TP auf.
 
-## Encounter planen
+## Gegnerbögen
 
-1. Encounter anlegen und Gruppe wählen.
+**Neuer Gegner** legt eine Notiz mit leerem Bogen an. Klick auf einen Wert, um ihn zu ändern. `Enter` übernimmt, `Tab` geht weiter, `Esc` bricht ab. In mehrzeiligen Texten beginnt `Enter` eine neue Zeile; `Strg+Enter` oder ein Klick daneben übernimmt.
+
+| Du gibst ein | Daraus folgt |
+| --- | --- |
+| HG | EP und ÜB |
+| Attributswert | MOD und RW |
+| GES | Initiative |
+| WEI, Fertigkeit Wahrnehmung | PW |
+
+- **TP** legst du selbst fest, z. B. `40` oder `40 (6W6)`. Nur wenn du ausschließlich Würfel eingibst, wird daraus der Durchschnitt.
+- **Geübter Rettungswurf:** Klick auf den Punkt links neben dem RW. Er rechnet dann MOD + ÜB und passt sich an, wenn sich Attribut oder HG ändern.
+- Auch EP, ÜB, RW und Initiative kannst du überschreiben. Leeren stellt den berechneten Wert wieder her.
+- **Plus oben rechts** legt Merkmale, Aktionen usw. an, dazu weitere Felder (z. B. Resistenzen) und eigene Abschnitte. Neben einem Abschnittstitel fügt das Plus dort direkt einen Eintrag hinzu. Verschieben und Entfernen stehen im Menü daneben. Links und Formatierung funktionieren im Text.
+- **Einklappen:** Klick auf den Titel. Das gilt bis zum Neustart. **Standardmäßig eingeklappt** im Menü oben rechts speichert es in der Notiz. Dort steht auch **Umbenennen**.
+- **Einbetten:** `![[Goblin-Boss#^statblock]]` zeigt nur den Bogen. Die Zeile `^statblock` muss dafür nicht in der Notiz stehen, solange das Plugin aktiv ist.
+
+**Alte Bögen** mit dem Callout `[!statblock]` funktionieren weiter, egal in welchem Ordner. Das Symbol rechts im Titel macht sie bearbeitbar, nach einer Vorschau. Zurück geht es im Menü mit **In Callout umwandeln**. In alten Bögen muss `^statblock` für Einbettungen stehen bleiben, beim Umwandeln kümmert sich das Plugin darum. Eigene CSS-Snippets haben Vorrang vor dem Aussehen des Plugins.
+
+## Begegnung planen
+
+1. Begegnung anlegen und Gruppe wählen.
 2. **+ Gegner**: Namen tippen, mit Zahl für mehrere, z. B. `3 goblin-krieger`. Was keinen Bogen hat, lässt sich trotzdem hinzufügen.
 3. Name, TP, RK, EP und Ini-Modifikator sind pro Gegner änderbar. Der Bogen im Bestiarium bleibt dabei unverändert.
 
@@ -48,9 +68,9 @@ EP und Schwierigkeit (Regeln 2024) stehen unter der Tabelle.
 
 ## Kampf beenden
 
-Besiegte Gegner und EP-Empfänger ankreuzen, eventuell Bonus-EP eintragen. TP und EP landen in der Gruppen-Notiz. Danach gibt es kein Rückgängig mehr, damit EP nicht doppelt vergeben werden.
+Besiegte Gegner und EP-Empfänger ankreuzen, eventuell Bonus-EP eintragen. TP und EP landen in der Gruppen-Notiz. Die Pfeile oben rechts machen Schritte rückgängig und stellen sie wieder her. Nach dem Beenden geht das nicht mehr, damit EP nicht doppelt vergeben werden.
 
 ## Gut zu wissen
 
-- Gegner werden in allen Ordnern mit „bestiar“ im Namen gesucht. Andere Ordner lassen sich in den Einstellungen angeben.
-- Wird die Notiz eines Gegners umbenannt, muss der Name im Encounter-Block von Hand angepasst werden. Obsidian aktualisiert Links in Codeblöcken nicht.
+- Gegner werden im ganzen Vault gesucht. In den Einstellungen lässt sich das auf bestimmte Ordner beschränken.
+- Wird die Notiz eines Gegners umbenannt, muss der Name im Block der Begegnung von Hand angepasst werden. Obsidian aktualisiert Links in Codeblöcken nicht.

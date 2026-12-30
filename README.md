@@ -20,7 +20,7 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 3. **Start fight**: enter the dice, then go on with **Next turn**. There is also a command for it, which you can give a hotkey.
 4. **End fight** (menu): choose who was defeated and who gets XP.
 
-Parties and encounters are code blocks in normal notes. To add one to an existing note, right-click in the text and choose **Insert > Encounter** or **Insert > Encounter party**, or use the commands **Insert party into note** and **Insert encounter into note**.
+Parties and encounters are code blocks in normal notes. To add one to an existing note, right-click in the text and choose **Insert > Encounter**, **Enemy** or **Party**, or use the commands.
 
 An encounter links to the note with its party. Starting a fight copies the party into the encounter, ending it writes hit points and XP back.
 
@@ -36,7 +36,11 @@ Click any value to change it. `Tab` goes to the next one, `Esc` cancels.
 
 ## Enemies
 
-Any note with hit points and armor class can be an enemy. The plugin looks for lines like these, preferably in a callout:
+**New enemy** in a folder's menu creates a note with an empty stat block. Click a value to change it. XP, proficiency bonus, modifiers, saving throws, initiative and passive perception are calculated, and you can overwrite all but the modifiers and passive perception. Hit points are yours to set; only dice alone, such as `6d6`, are turned into their average. Click the title to collapse the stat block.
+
+`![[Goblin Boss#^statblock]]` embeds just the stat block. While the plugin is active, the id doesn't have to be in the note.
+
+Notes with a `[!statblock]` callout are enemies as well, in any folder. The button in the callout's title turns it into an editable stat block after a preview, and the menu of the stat block turns it back. Your own CSS snippets take precedence over the plugin's style. These lines of a callout matter:
 
 ```markdown
 > [!statblock] Goblin Boss
@@ -46,7 +50,7 @@ Any note with hit points and armor class can be an enemy. The plugin looks for l
 > **Initiative** +2 (12)
 ```
 
-The German terms (HG, EP, RK, TP) work as well, and so do properties such as `hp: 21`. By default all folders with "bestiar" in their name are searched; you can choose others in the settings.
+The German terms (HG, EP, RK, TP) work as well, and so do properties such as `hp: 21`. Without XP, they follow from the CR. The search can be limited to certain folders in the settings.
 
 ## File format
 
@@ -55,6 +59,17 @@ The German terms (HG, EP, RK, TP) work as well, and so do properties such as `hp
 Party: [[My party]]
 - 3x [[Goblin Warrior]]
 - [[Goblin Boss]] | HP 30 | XP 300
+```
+
+```encounter-enemy
+CR: 1
+AC: 17 (chain mail, shield)
+HP: 21 (6d6)
+Abilities: 10, 15, 10, 10, 8, 10
+
+# Actions
+## Scimitar
+*Melee:* +4, reach 5 ft.
 ```
 
 ```encounter-party
