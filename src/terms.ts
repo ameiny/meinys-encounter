@@ -1,4 +1,4 @@
-/** What the terms of a stat block mean. Knows nothing about Obsidian. */
+/** What the terms of stat blocks and tables mean. Knows nothing about Obsidian. */
 import type { Lang } from "./encounter";
 
 /** German and English term, and their meaning in both languages */
@@ -10,6 +10,10 @@ const TERMS: { de: string; en: string; meaning: Record<Lang, string> }[] = [
 	{ de: "TP", en: "HP", meaning: { de: "Trefferpunkte", en: "Hit Points" } },
 	{ de: "Bewegung", en: "Speed", meaning: { de: "Bewegungsrate pro Zug", en: "Movement per turn" } },
 	{ de: "Initiative", en: "Initiative", meaning: { de: "Bestimmt die Reihenfolge im Kampf", en: "Determines the order in combat" } },
+	{ de: "Init", en: "Init", meaning: { de: "Initiative, bestimmt die Reihenfolge im Kampf", en: "Initiative, determines the order in combat" } },
+	{ de: "Init-Mod.", en: "Init mod.", meaning: { de: "Initiativemodifikator, wird auf den Initiativewurf addiert", en: "Initiative modifier, added to the initiative roll" } },
+	{ de: "W20", en: "d20", meaning: { de: "Zwanzigseitiger Würfel", en: "Twenty-sided die" } },
+	{ de: "Mod.", en: "Mod.", meaning: { de: "Modifikator, wird auf den Wurf addiert", en: "Modifier, added to the roll" } },
 	{ de: "WERT", en: "SCORE", meaning: { de: "Attributswert", en: "Ability score" } },
 	{ de: "MOD", en: "MOD", meaning: { de: "Attributsmodifikator, wird auf Würfe addiert", en: "Ability modifier, added to rolls" } },
 	{ de: "RW", en: "SAVE", meaning: { de: "Rettungswurf", en: "Saving throw" } },

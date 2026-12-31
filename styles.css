@@ -22,7 +22,7 @@
 .me-difficulty[data-level="extreme"] { --me-rgb: var(--color-red-rgb); }
 
 /* Table: themes style tables in notes in many ways, so everything that matters is set here */
-.me-scroll { overflow-x: auto; }
+.me-scroll { container-type: inline-size; overflow-x: auto; }
 .meinys-encounter table.me-table { width: 100%; min-width: 0; margin: 0; border-collapse: collapse; }
 .meinys-encounter table.me-table :is(th, td) { min-width: 0; padding: 3px 4px; border: none; border-bottom: 1px solid var(--background-modifier-border); background: transparent; text-align: start; vertical-align: middle; white-space: nowrap; font-size: var(--font-ui-medium); }
 .meinys-encounter table.me-table th { padding-inline: 8px; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-medium); }
@@ -56,13 +56,15 @@
 }
 .me-name .me-muted { margin-inline-start: 4px; }
 .meinys-encounter button.me-cell { justify-content: flex-start; min-width: 28px; height: 26px; padding: 2px 4px; border: none; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: var(--text-normal); font-size: inherit; font-weight: inherit; cursor: pointer; }
+.meinys-encounter button.me-note-link { display: inline; height: auto; padding: 2px 0; background: transparent; box-shadow: none; color: var(--text-muted); font-weight: inherit; cursor: pointer; }
+.meinys-encounter button.me-note-link:is(:hover, :focus-visible) { color: var(--text-normal); text-decoration: underline; text-underline-offset: 3px; }
 .meinys-encounter button.me-cell:hover { background: var(--background-modifier-hover); }
 .meinys-encounter button.me-owner { color: var(--text-muted); font-size: var(--font-ui-small); }
 .meinys-encounter button.me-cell.me-empty { color: var(--text-faint); }
 .me-plain { padding: 0 4px; }
 .meinys-encounter input.me-input { width: 64px; height: 26px; padding: 2px 4px; font-size: inherit; }
 .meinys-encounter input.me-input.me-wide { width: 130px; }
-.me-hp { min-width: 104px; }
+.meinys-encounter table.me-table .me-hp:has(> .me-icon) { min-width: 84px; }
 .me-hp > .me-icon { float: inline-end; color: var(--text-faint); }
 .me-hp > .me-icon:hover { color: var(--text-normal); }
 .me-bar { height: 3px; margin: 0 4px 2px; border-radius: 2px; background: var(--background-modifier-border); overflow: hidden; }
@@ -158,9 +160,11 @@ input.me-number { width: 84px; }
 .me-proficient[aria-pressed="true"]::before { background: var(--me-sheet-accent); }
 .me-sheet h4 { display: flex; align-items: center; text-transform: uppercase; }
 .me-sheet .me-entry { margin-bottom: 8px; }
+.me-sheet .me-entry + .me-entry { margin-top: 15px; }
 .me-sheet .me-entry-head { display: flex; align-items: center; min-height: 26px; font-weight: var(--bold-weight); }
 .meinys-encounter.me-sheet .callout .me-entry-head p { margin: 0; }
-.meinys-encounter.me-sheet .me-entry blockquote { margin: 3px 0 0 4px; }
+/* Together with the space inside of the text the same as in a callout */
+.meinys-encounter.me-sheet .me-entry blockquote { margin: 3px 0 0; padding-inline-start: calc(0.8em - 4px); }
 .me-sheet :is(h4, .me-entry-head) > :nth-child(1 of .me-icon) { margin-inline-start: 8px; }
 .me-sheet .me-entry blockquote p { margin: 0.2em 0; }
 
@@ -189,7 +193,7 @@ input.me-number { width: 84px; }
 }
 .me-convert { margin-inline: auto 28px; padding: 2px 4px; background: transparent; box-shadow: none; color: inherit; }
 :is(.me-stats, .modal, .internal-embed, .print) .me-convert { display: none; }
-.me-preview { max-height: 50vh; overflow-y: auto; }
+.me-preview { max-height: 50vh; overflow-y: auto; line-height: var(--line-height-normal); }
 
 /* Dialogs */
 body:not(.is-phone) .me-small-modal { width: 360px; }
@@ -228,6 +232,78 @@ body:not(.is-phone) .me-hp-modal:has(.me-several) { width: 400px; }
 .me-hp-modal .modal-button-container { margin-top: 0; }
 body:not(.is-phone) .me-status-modal { --prompt-width: 280px; --prompt-max-height: 420px; width: 280px; }
 .me-status-modal .suggestion-item { padding-block: 5px; }
+body:not(.is-phone) .me-attack-modal { width: 440px; }
+.me-attack-modal .modal-content { display: flex; flex-direction: column; gap: 10px; }
+.me-options { flex-wrap: wrap; }
+.me-options button { flex: 1 1 auto; }
+.meinys-encounter button.me-attack-now { gap: 6px; height: 28px; padding: 0 10px; }
+.me-attack-now span { display: inline-flex; --icon-size: 15px; }
+.me-attack-step, .me-attack-box { display: flex; flex-direction: column; gap: 10px; }
+.me-attack-modal :is(.me-rolls, .modal-button-container) { margin: 0; }
+.me-attack-modal .me-foot-left { margin-inline-end: auto; order: -1; }
+/* The d20 and the damage each have titles of their own */
+.me-attack-box { padding: 10px 12px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); transition: opacity 100ms; }
+.me-attack-box.is-off { opacity: 0.4; }
+.me-attack-box .me-roll-head > :first-child { padding: 0; color: var(--text-normal); font-size: var(--font-ui-small); font-weight: var(--font-semibold); }
+.me-attack-box .me-roll-head { align-items: baseline; }
+.me-attack-words p { margin: 0; }
+.me-attack-hint { font-size: var(--font-ui-smaller); }
+.me-attack-target:empty { display: none; }
+.me-roll-value { padding-inline-start: 8px; font-variant-numeric: tabular-nums; }
+.me-roll > .me-roll-value:last-child { font-weight: var(--font-semibold); }
+.me-roll-sum { padding-top: 6px; border-top: 1px solid var(--background-modifier-border); }
+.me-roll-sum > :last-child { grid-column: 4; }
+.me-roll-option { display: flex; align-items: baseline; gap: 6px; }
+.me-roll-option input { flex: none; margin: 0; align-self: center; }
+.me-targets { display: flex; flex-direction: column; gap: 14px; max-height: 60vh; overflow-y: auto; }
+.me-target-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.me-attack-modal [data-kind="player"] { --me-kind: color-mix(in srgb, var(--color-blue) 70%, var(--color-cyan)); }
+.me-attack-modal [data-kind="ally"] { --me-kind: color-mix(in srgb, var(--color-cyan) 80%, var(--color-blue)); }
+.me-attack-modal [data-kind="enemy"] { --me-kind: var(--color-red); }
+.me-attack-modal .me-target { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; width: 100%; height: auto; min-height: 50px; padding: 6px 10px; border: 1px solid var(--background-modifier-border); border-inline-start: 3px solid var(--me-kind); border-radius: var(--radius-s); background: transparent; box-shadow: none; font-weight: inherit; }
+.me-attack-modal button.me-target:hover { background: color-mix(in srgb, var(--me-kind) 10%, transparent); }
+.me-attack-modal button.me-target:is([aria-pressed="true"], :active) { border-color: var(--me-kind); background: color-mix(in srgb, var(--me-kind) 20%, transparent); }
+.me-attack-modal .me-target.is-down { opacity: 0.6; }
+.me-target-top, .me-target-hp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.me-target-icon { display: inline-flex; flex: none; color: var(--me-kind); --icon-size: 16px; }
+.me-target-name { flex: 1; overflow: hidden; color: var(--text-normal); font-weight: var(--font-medium); text-align: start; text-overflow: ellipsis; }
+.me-target :is(.me-target-top, .me-target-hp) > .me-muted { flex: none; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; }
+.me-target-hp .me-bar { flex: 1; height: 4px; margin: 0; }
+.me-attack-modal .me-hp-preview:not(.me-several) { min-height: 1.5em; }
+.me-attack { display: inline-flex; height: 22px; margin-inline-start: 6px; padding: 2px 4px; vertical-align: middle; color: var(--me-sheet-accent); }
+body:not(.is-phone) .me-entry-modal { width: 480px; }
+.me-entry-modal .modal-content { display: flex; flex-direction: column; gap: 12px; }
+.me-entry-modal .modal-button-container { margin-top: 0; }
+.me-fields { display: flex; flex-direction: column; gap: 12px; }
+.me-field-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.me-save-row { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 2fr); }
+.me-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.me-field-label { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.me-field > :is(input, select, textarea) { width: 100%; }
+.me-field > textarea { resize: vertical; }
+.me-field > input.is-wrong { border-color: var(--text-error); }
+/* Belongs to the stat block, so it has its colors instead of the accent color */
+.me-entry-preview { margin: -6px 0 0; padding: 8px 12px; border: 1px solid var(--me-sheet-border); border-inline-start: 3px solid var(--me-sheet-accent); border-radius: 6px; background: var(--me-sheet-bg); color: var(--me-sheet-text); line-height: var(--line-height-normal); white-space: pre-line; }
+.me-entry-modal {
+	--interactive-accent: rgb(138, 21, 21); --interactive-accent-hover: rgb(165, 30, 30); --text-on-accent: white; --text-on-accent-inverted: white;
+	--text-accent: var(--me-sheet-accent); --text-accent-hover: var(--me-sheet-accent); --link-color: var(--me-sheet-accent); --link-color-hover: var(--me-sheet-accent);
+	--link-unresolved-color: var(--me-sheet-accent); --link-external-color: var(--me-sheet-accent); --link-external-color-hover: var(--me-sheet-accent);
+	--text-selection: rgba(var(--me-sheet-accent-rgb), 0.3); caret-color: var(--text-normal);
+	--me-chosen: rgba(160, 30, 30, 0.5); --me-pressed: rgba(190, 35, 35, 0.7);
+}
+.theme-light .me-entry-modal { --me-chosen: rgba(138, 21, 21, 0.22); --me-pressed: rgba(138, 21, 21, 0.38); }
+.me-entry-modal .me-segments button[aria-pressed="true"]:not(:active) { background: var(--me-chosen); }
+.me-entry-modal .me-segments button:active { background: var(--me-pressed); }
+.me-entry-modal button.mod-cta { background: var(--interactive-accent); color: var(--text-on-accent); }
+.me-entry-modal button.mod-cta:hover { background: var(--interactive-accent-hover); }
+.me-entry-modal button.mod-cta:active { background: rgb(190, 40, 40); }
+.me-entry-preview p { margin: 0; white-space: normal; }
+@media (max-width: 500px) {
+	.me-field-row:not(.me-save-row) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.me-field-row:not(.me-save-row) > :last-child, .me-save-row > :last-child { grid-column: 1 / -1; }
+	.me-save-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.me-entry-modal .me-segments button { flex: 1 1 auto; padding-inline: 3px; font-size: var(--font-ui-small); }
+}
 body:not(.is-phone) .me-finish-modal { width: 480px; }
 .me-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 32px; max-height: 50vh; margin-inline: -6px; padding-inline: 6px; overflow-y: auto; }
 .me-choice-title { margin-bottom: 6px; font-weight: var(--font-semibold); }
@@ -239,9 +315,13 @@ body:not(.is-phone) .me-finish-modal { width: 480px; }
 .me-sum { margin-top: 12px; font-size: var(--font-ui-large); font-weight: var(--font-semibold); }
 
 /* Stat blocks: any callout of the type "statblock". Snippets are loaded later, so they can still change all of this. */
-.theme-dark { --me-sheet-bg: #1e1414; --me-sheet-text: #e8d5d5; --me-sheet-accent: #e08a8a; --me-sheet-accent-rgb: 224, 138, 138; --me-sheet-border: rgba(180, 50, 50, 0.5); }
-.theme-light { --me-sheet-bg: #fdf6ee; --me-sheet-text: #33211f; --me-sheet-accent: #8a1515; --me-sheet-accent-rgb: 138, 21, 21; --me-sheet-border: rgba(138, 21, 21, 0.45); }
-.callout[data-callout="statblock"] { --callout-color: 138, 21, 21; --callout-icon: lucide-swords; background-color: var(--me-sheet-bg); border: 1px solid var(--me-sheet-border); border-radius: 6px; color: var(--me-sheet-text); }
+.theme-dark { --me-sheet-hover: rgba(180, 40, 40, 0.3); --me-sheet-active: rgba(190, 40, 40, 0.55); --me-sheet-bg: #1e1414; --me-sheet-text: #e8d5d5; --me-sheet-accent: #e08a8a; --me-sheet-accent-rgb: 224, 138, 138; --me-sheet-border: rgba(180, 50, 50, 0.5); }
+.theme-light { --me-sheet-hover: rgba(138, 21, 21, 0.12); --me-sheet-active: rgba(138, 21, 21, 0.26); --me-sheet-bg: #fdf6ee; --me-sheet-text: #33211f; --me-sheet-accent: #8a1515; --me-sheet-accent-rgb: 138, 21, 21; --me-sheet-border: rgba(138, 21, 21, 0.45); }
+.callout[data-callout="statblock"] { --callout-color: 138, 21, 21; --callout-icon: lucide-swords; background-color: var(--me-sheet-bg); border: 1px solid var(--me-sheet-border); border-radius: 6px; color: var(--me-sheet-text); mix-blend-mode: normal; }
+/* Hovering and pressing, in the colors of the stat block */
+.callout[data-callout="statblock"] { --background-modifier-hover: var(--me-sheet-hover); --background-modifier-active-hover: var(--me-sheet-active); --icon-color-hover: var(--me-sheet-accent); --icon-color-active: var(--me-sheet-accent); }
+.callout[data-callout="statblock"] button.clickable-icon:hover { background: var(--background-modifier-hover); color: var(--me-sheet-accent); }
+.callout[data-callout="statblock"] button.clickable-icon:active { background: var(--background-modifier-active-hover); }
 .callout[data-callout="statblock"] .callout-title { color: var(--me-sheet-accent); font-size: 1.05em; font-weight: bold; }
 .callout[data-callout="statblock"] .callout-content { padding: 0.3em 1em 0.6em; }
 .callout[data-callout="statblock"] p { margin: 0.4em 0 0.2em; }
@@ -256,9 +336,73 @@ body:not(.is-phone) .me-finish-modal { width: 480px; }
 .callout[data-callout="statblock"] a.internal-link { border-bottom: 1px dotted rgba(var(--me-sheet-accent-rgb), 0.6); color: var(--me-sheet-accent); text-decoration: none; }
 .callout[data-callout="statblock"] a.internal-link:hover { border-bottom-style: solid; }
 .callout[data-callout="statblock"] a.internal-link.is-unresolved { border-bottom-style: dashed; color: rgba(var(--me-sheet-accent-rgb), 0.6); }
+.meinys-encounter:not(.me-sheet) .me-term, .modal .me-term { border-bottom: 1px dotted var(--text-faint); cursor: help; }
 /* Terms with an explanation look the same, whether there is a note about them or not */
 .callout[data-callout="statblock"] .me-term, .callout[data-callout="statblock"] a.internal-link.me-term.is-unresolved { border-bottom: 1px dotted rgba(var(--me-sheet-accent-rgb), 0.6); color: var(--me-sheet-accent); opacity: 1; filter: none; }
 .callout[data-callout="statblock"] :is(span, a.is-unresolved).me-term { cursor: help; }
 .callout[data-callout="statblock"] h4 { margin-top: 0; margin-bottom: 0.5em; color: var(--me-sheet-accent); }
 .callout[data-callout="statblock"] h4 + :is(p, ul, ol) { margin-top: 0; }
 .callout[data-callout="statblock"] blockquote { margin-top: 0; padding-inline-start: 0.8em; border-inline-start: 3px solid var(--me-sheet-accent); }
+
+/* Phones and narrow panes: two lines per fighter instead of scrolling sideways */
+@container (max-width: 500px) {
+	.meinys-encounter .me-scroll table.me-table, .me-scroll .me-table :is(thead, tbody) { display: block; }
+	.me-scroll .me-table tr { display: flex; flex-wrap: wrap; align-items: center; padding-block: 3px; border-bottom: 1px solid var(--background-modifier-border); border-inline-start: 3px solid var(--me-kind, transparent); }
+	.meinys-encounter .me-scroll table.me-table tr > :is(th, td) { flex: none; padding: 0 2px; border: none; overflow: visible; }
+	.meinys-encounter .me-scroll table.me-table th { padding-inline-start: 4px; }
+	.me-scroll .me-table tbody + tbody::before { display: block; }
+	/* Further lines are indented like the names */
+	.me-scroll .me-table tr::before { content: ""; order: 1; width: 100%; }
+	.me-scroll .me-table tr:has(> [data-col="kind"]) { padding-inline-start: 28px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="kind"] { width: 28px; margin-inline-start: -28px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="init"] { width: 28px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="name"] { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+	.meinys-encounter .me-scroll .me-name button.me-cell { height: auto; min-height: 26px; white-space: normal; text-align: start; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="hp"] { width: 66px; min-width: 0; }
+	.meinys-encounter .me-scroll table.me-table:has(.me-hp > .me-icon) tr > [data-col="hp"] { width: 84px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="ac"] { width: 30px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="level"] { width: 46px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="xp"] { width: 42px; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="menu"] { width: 26px; padding: 0; }
+	.meinys-encounter .me-scroll table.me-table tr > [data-col="more"] { order: 2; max-width: 100%; margin-inline-end: 8px; }
+	/* The cells name their column themselves, so only titles with a menu are left */
+	.meinys-encounter .me-scroll table.me-table tr > :is(th[data-col="more"]:not(:has(button)), td[data-col="more"]:empty) { display: none; }
+	.meinys-encounter .me-scroll table.me-table td[data-label] { display: flex; align-items: baseline; }
+	.me-scroll td[data-label]::before { content: attr(data-label); padding-inline-start: 4px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+	.me-scroll .me-name > :is(.me-muted, .me-owner) { display: block; height: auto; margin-inline-start: 0; padding: 0 4px; font-size: var(--font-ui-smaller); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+	.me-scroll .me-status { min-width: 0; }
+}
+.me-sheet .me-table { container-type: inline-size; }
+@container (max-width: 380px) {
+	.meinys-encounter.me-sheet .callout table :is(th, td) { padding: 3px 0; }
+	.meinys-encounter.me-sheet .callout table { width: 100%; table-layout: fixed; }
+	.meinys-encounter.me-sheet .callout table tr > :first-child { width: 46px; font-size: var(--font-ui-smaller); }
+	.meinys-encounter.me-sheet table button.me-cell { padding-inline: 0; }
+	.meinys-encounter.me-sheet td:has(> .me-proficient) { padding-inline-start: 10px; }
+	.meinys-encounter.me-sheet button.me-proficient { width: 12px; }
+}
+
+/* Fingers need more room than a mouse */
+.is-mobile .meinys-encounter button.me-icon { position: relative; }
+.is-mobile .meinys-encounter button.me-icon::after { content: ""; position: absolute; inset: -6px; }
+/* Anything wider would make the table scroll */
+.is-mobile .meinys-encounter .me-scroll button.me-icon::after { inset: -3px 0 -3px -6px; }
+.is-mobile .meinys-encounter button.me-chip { padding: 3px 10px; }
+.is-mobile .me-hp-preview .me-segments button { height: 34px; }
+.is-phone .me-colors { justify-content: space-between; gap: 4px; }
+.is-phone .me-colors > :is(button, label) { width: 22px; height: 22px; }
+.is-phone .meinys-encounter:not(.me-sheet) { padding-inline: 8px; }
+/* Above the navigation bar */
+.is-phone .me-selection { bottom: 92px; }
+.is-mobile .me-stats button.clickable-icon.me-attack { width: auto; height: 34px; margin-block: -4px; padding: 6px 12px; }
+.is-phone .me-attack-box { padding-inline: 8px; }
+.is-phone .me-attack-box .me-roll { grid-template-columns: minmax(0, 1fr) 62px 34px 58px; gap: 6px; }
+.is-phone .me-attack-box .me-roll-head { column-gap: 6px; }
+.is-phone .me-attack-box .me-roll-head > div:not(:first-child) { padding-inline-start: 4px; }
+.is-phone .me-attack-box .me-roll-value { padding-inline-start: 4px; }
+.is-phone .me-attack-box .me-roll-name { font-size: var(--font-ui-small); hyphens: auto; overflow-wrap: break-word; }
+.is-phone .me-attack-modal .me-roll-option { gap: 4px; }
+/* Names need the whole width, so the buttons go below */
+.is-phone .me-attack-modal .me-hp-preview.me-several { grid-template-columns: minmax(0, 1fr) repeat(3, auto); max-height: none; }
+.is-phone .me-attack-modal .me-hp-preview.me-several > .me-segments { grid-column: 1 / -1; margin-bottom: 6px; }
+.is-phone .me-attack-modal .modal-button-container .me-foot-left { order: 1; width: 100%; margin: 0; }

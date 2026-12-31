@@ -400,6 +400,8 @@ export function convertNote(note: string, noteName: string, lang: Lang): { sheet
 	const before = statblockCallout(note);
 	if (!before) return null;
 	const sheet = fromCallout(before, noteName);
+	// Somebody who converts a stat block wants to work with it
+	sheet.folded = false;
 	const id = /^>\s*(\^[\w-]+)\s*$/m.exec(before)?.[1];
 	return { sheet, before, after: sheetBlock(serializeSheet(sheet, lang), id === `^${BLOCK_ID}` ? undefined : id) };
 }

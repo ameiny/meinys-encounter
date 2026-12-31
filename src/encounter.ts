@@ -53,7 +53,7 @@ export interface Stats { hp: number | null; ac: number | null; xp: number | null
 // ---------- File format ----------
 
 const WORDS = {
-	en: { init: "Init", hp: "HP", ac: "AC", xp: "XP", mod: "Mod", status: "Status", level: "Level", party: "Party", round: "Round", columns: "Columns", result: "Result", place: "Place", places: "Places", player: "Player", ally: "Ally", of: "of" },
+	en: { init: "Init", hp: "HP", ac: "AC", xp: "XP", mod: "Mod", status: "Status", level: "Level", party: "Party", round: "Round", columns: "Columns", result: "Result", place: "Place", places: "Places", player: "Player", ally: "Companion", of: "of" },
 	de: { init: "Init", hp: "TP", ac: "RK", xp: "EP", mod: "Mod", status: "Status", level: "Stufe", party: "Gruppe", round: "Runde", columns: "Spalten", result: "Ergebnis", place: "Ort", places: "Orte", player: "Spieler", ally: "Begleiter", of: "von" },
 };
 type Word = keyof typeof WORDS.en;
@@ -74,8 +74,10 @@ export const newEncounter = (party: string | null = null): Encounter => ({
 	party, columns: [], places: [], round: 0, active: null, result: null, fighters: [], rest: [],
 });
 
+KNOWN.set("ally", "ally"); // understood as well
+
 /** "(Spieler)", "(Begleiter)" or "(Begleiter von Varis)" after a name */
-const REMARK = /\s*\((Spieler|Begleiter|Player|Ally)(?:\s+(?:von|of)\s+(\S.*))?\)$/i;
+const REMARK = /\s*\((Spieler|Begleiter|Player|Companion|Ally)(?:\s+(?:von|of)\s+(\S.*))?\)$/i;
 
 /** Text that can stand in a block without being mistaken for its syntax */
 export const clean = (text: string) => text.replace(/[|[\]`\r\n]+/g, " ").replace(/\s+/g, " ").trim();

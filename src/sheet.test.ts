@@ -84,6 +84,7 @@ void test("folded blocks stay folded in both formats", () => {
 	assert.ok(parseSheet(serializeSheet(s, "en")).folded);
 	assert.match(toCallout(s, "X", "de", undefined, "-"), /^> \[!statblock\]- X/);
 	assert.equal(fromCallout("> [!statblock]+ X", "X").folded, false);
+	assert.equal(convertNote("> [!statblock]- X\n> **TP:** 5", "X", "de")?.sheet.folded, false, "converted ones are open");
 });
 
 void test("text can't break out of its entry or the block", () => {

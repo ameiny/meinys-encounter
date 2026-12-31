@@ -1,15 +1,17 @@
 import { Component, Keymap, MarkdownPostProcessorContext, MarkdownRenderer, Menu, Notice, setIcon, TFile } from "obsidian";
 import {
 	addPlace, addStatus, budget, canMove, changePlace, concentrationDc, copy, difficulty, ENCOUNTER, enterHp, Fighter, firstBlock, freeColor, freeName, isColumnName, isDown, isRemark, linkName, move, newFighter, parse, placeColor,
-	changeHp, hpText, PARTY, place, remove, reset, serialize, signed, start, step, toNumber, totalXp, typeOf, updateParty, withRemarks, withStats,
+	changeHp, hpText, PARTY, place, remove, reset, serialize, signed, start, statblockCallout, step, toNumber, totalXp, typeOf, updateParty, withRemarks, withStats,
 } from "./encounter";
+import { optionsOf, plainName } from "./actions";
+import { AttackModal } from "./attack-modal";
 import { Field, FighterBlock } from "./fighter-block";
 import { isConcentration, lang, number, t } from "./i18n";
-import { ConfirmModal, EnemyChoice, EnemyModal, FinishModal, HpModal, InitiativeModal, Outcome, PartyModal, placeCss, PlaceModal, StatusModal, TextModal } from "./modals";
-import { enemies, load, noteStatblock, parties, peek, readNow, resolve, writeBlock } from "./notes";
+import { explainTerm } from "./markdown";
+import { ConfirmModal, drawBar, EnemyChoice, EnemyModal, FinishModal, HpModal, InitiativeModal, KIND_ICONS, Outcome, PartyModal, placeCss, PlaceModal, StatusModal, TextModal } from "./modals";
+import { enemies, load, Note, noteStatblock, parties, peek, readNow, resolve, writeBlock } from "./notes";
+import { fromCallout } from "./sheet";
 import type MeinysEncounter from "./main";
-
-const KIND_ICONS = { player: "user", ally: "paw-print", enemy: "ghost" };
 
 export class EncounterBlock extends FighterBlock {
 	constructor(plugin: MeinysEncounter, el: HTMLElement, source: string, ctx: MarkdownPostProcessorContext) {
@@ -159,7 +161,8 @@ export class EncounterBlock extends FighterBlock {
 		const summary = foot.createDiv("me-summary");
 		const xp = totalXp(foes);
 		const players = this.guests().filter((f) => f.kind === "player");
-		summary.createSpan({ text: `${number(xp)} ${t.xp}` });
+		const total = summary.createSpan({ text: `${number(xp)} ` });
+		explainTerm(total.createSpan({ text: t.xp }));
 		if (players.length) summary.createSpan({ cls: "me-muted", text: t.perHead(number(Math.floor(xp / players.length))) });
 		const limits = budget(players);
 		if (limits) {
@@ -181,6 +184,12 @@ export class EncounterBlock extends FighterBlock {
 		} else {
 			head.createDiv({ cls: "me-title", text: t.round(data.round) });
 			head.createDiv({ cls: "me-turn", text: data.active ?? "" });
+			const active = data.active ? this.find(data.active) : undefined;
+			if (active && this.offers(active)) {
+				const button = this.button(head, "", () => this.askAttack(active.name), "me-attack-now");
+				setIcon(button.createSpan(), "swords");
+				button.createSpan({ text: t.doAttack });
+			}
 		}
 		const right = head.createDiv("me-right");
 		if (this.running) {
@@ -213,29 +222,30 @@ export class EncounterBlock extends FighterBlock {
 		const { data, planning, running } = this;
 		const table = root.createDiv("me-scroll").createEl("table", { cls: "me-table" });
 		const titles = table.createTHead().insertRow();
-		const title = (text: string) => titles.createEl("th", { text });
-		title("");
-		if (!planning) title(t.init);
-		title(t.name);
-		title(t.hp);
-		title(t.ac);
+		// "more": in a second line if there is little room
+		const title = (text: string, col: string) => explainTerm(titles.createEl("th", { attr: { "data-col": col } }).createSpan({ text }));
+		title("", "kind");
+		if (!planning) title(t.init, "init");
+		title(t.name, "name");
+		title(t.hp, "hp");
+		title(t.ac, "ac");
 		if (planning) {
-			title(t.xp);
-			title(t.mod);
+			title(t.xp, "xp");
+			title(t.mod, "more");
 		} else {
-			title(t.status);
+			title(t.status, "more");
 		}
 		const titleButton = (text: string, open: (e: MouseEvent) => void) => {
-			const button = titles.createEl("th").createEl("button", { cls: "me-cell me-title-menu", text });
+			const button = titles.createEl("th", { attr: { "data-col": "more" } }).createEl("button", { cls: "me-cell me-title-menu", text });
 			setIcon(button.createSpan(), "chevron-down");
 			button.addEventListener("click", open);
 		};
 		if (data.places.length) {
-			if (this.finished) title(t.place);
+			if (this.finished) title(t.place, "more");
 			else titleButton(t.place, (e) => this.placesMenu(e));
 		}
 		for (const column of data.columns) {
-			if (this.finished) title(column);
+			if (this.finished) title(column, "more");
 			else {
 				titleButton(column, (e) => this.showMenu(e, (menu) => {
 					menu.addItem((i) => i.setTitle(t.removeColumn(column)).setIcon("trash-2").setWarning(true).onClick(() => this.change((d) => {
@@ -248,7 +258,7 @@ export class EncounterBlock extends FighterBlock {
 				}));
 			}
 		}
-		if (!this.finished) title("");
+		if (!this.finished) title("", "menu");
 
 		const members = this.members();
 		const parts = [table.createTBody()];
@@ -263,15 +273,21 @@ export class EncounterBlock extends FighterBlock {
 			row.toggleClass("is-active", running && data.active === f.name);
 			row.toggleClass("is-down", (!planning || member) && isDown(f));
 			row.toggleClass("is-selected", this.session.selected.has(f.name));
-			const cell = (field: Field, text: string, label: string, hint = "") => {
+			const add = (col: string, label = "") => {
 				const td = row.insertCell();
+				td.dataset.col = col;
+				if (label) td.dataset.label = label;
+				return td;
+			};
+			const cell = (field: Field, text: string, label: string, hint = "") => {
+				const td = field === "mod" || field.startsWith("x:") ? add("more", label) : add(field);
 				if (this.finished) td.setText(text || "–");
 				else if (member && !field.startsWith("x:")) td.createSpan({ cls: text ? "me-plain" : "me-plain me-muted", text: text || "–" });
 				else this.cell(td, own, field, text, label, hint);
 				return td;
 			};
 			const label = f.kind === "enemy" ? t.enemyNote : t[f.kind];
-			const kind = row.insertCell().createDiv("me-kind");
+			const kind = add("kind").createDiv("me-kind");
 			setIcon(kind.createSpan({ attr: { "aria-label": label, role: "img" } }), KIND_ICONS[f.kind]);
 			if (!this.finished) {
 				// Lies on top of the icon, visible when hovered or checked
@@ -284,30 +300,26 @@ export class EncounterBlock extends FighterBlock {
 				});
 			}
 			if (!planning) cell("init", String(f.init ?? ""), t.init);
-			const name = row.insertCell();
+			const name = add("name");
 			this.drawName(name, f);
 			if (member && f.level !== null) name.createSpan({ cls: "me-muted", text: `${t.level} ${f.level}` });
 			const hp = cell("hp", hpText(f), t.hp, planning ? "" : t.hpHint);
 			hp.addClass("me-hp");
 			if (running && f.hp !== null && !this.isEditing(f.name, "hp")) this.icon(hp, "swords", t.changeHp, () => this.askHp([f]));
-			if ((!planning || member) && f.maxHp) {
-				const share = (f.hp ?? f.maxHp) / f.maxHp;
-				hp.createDiv({ cls: "me-bar", attr: { "data-state": share <= 0.25 ? "low" : share <= 0.5 ? "half" : "good" } })
-					.createDiv().setCssProps({ "--me-share": `${share * 100}%` });
-			}
+			if (!planning || member) drawBar(hp, f);
 			cell("ac", String(f.ac ?? ""), t.ac);
 			if (planning) {
 				if (f.kind === "enemy") cell("xp", f.xp === null ? "" : number(f.xp), t.xp);
-				else row.insertCell();
+				else add("xp");
 				if (f.kind === "enemy" || member) cell("mod", f.mod === null ? "" : signed(f.mod), t.mod);
-				else row.insertCell();
+				else add("more");
 			} else {
-				this.drawStatus(row.insertCell(), f);
+				this.drawStatus(add("more"), f);
 			}
-			if (data.places.length) this.drawPlace(row.insertCell(), f);
+			if (data.places.length) this.drawPlace(add("more", t.place), f);
 			for (const column of data.columns) cell(`x:${column}`, f.extra[column] ?? "", column);
-			if (member) row.insertCell();
-			else if (!this.finished) this.icon(row.insertCell(), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
+			if (member) add("menu");
+			else if (!this.finished) this.icon(add("menu"), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
 		}
 	}
 
@@ -321,7 +333,11 @@ export class EncounterBlock extends FighterBlock {
 			const name = td.createEl("button", { cls: "me-cell", text: f.name, attr: { "aria-label": t.showStats, "aria-expanded": String(this.shown()?.name === f.name) } });
 			name.addEventListener("click", () => this.toggleStats(f));
 			const type = typeOf(f);
-			if (type !== f.name) td.createSpan({ cls: "me-muted", text: type });
+			if (type !== f.name) {
+				const { link } = f;
+				const open = td.createEl("button", { cls: "me-muted me-note-link", text: type, attr: { "aria-label": t.openNote } });
+				open.addEventListener("click", () => this.openNote(link));
+			}
 		} else {
 			td.createSpan({ cls: "me-plain", text: f.name });
 			if (f.kind === "ally" && f.owner) td.createSpan({ cls: "me-muted", text: t.of(f.owner) });
@@ -441,6 +457,8 @@ export class EncounterBlock extends FighterBlock {
 		});
 	}
 
+	private openNote(link: string) { void this.app.workspace.openLinkText(link.split("|")[0], this.path, "tab"); }
+
 	private link(parent: HTMLElement, link: string, cls: string) {
 		const a = parent.createEl("a", { cls: `internal-link ${cls}`, text: linkName(link), href: link, attr: { "data-href": link } });
 		a.addEventListener("click", (e) => {
@@ -491,10 +509,37 @@ export class EncounterBlock extends FighterBlock {
 				e.stopPropagation();
 				void this.app.workspace.openLinkText(a.getAttribute("data-href") ?? a.getAttribute("href") ?? "", note.file.path, Keymap.isModEvent(e));
 			});
-			session.stats = { key, el, component };
-			void MarkdownRenderer.render(this.app, noteStatblock(this.app, note), el, note.file.path, component);
+			session.stats = { key, el, component, ready: MarkdownRenderer.render(this.app, noteStatblock(this.app, note), el, note.file.path, component) };
 		}
-		box.appendChild(session.stats.el);
+		const { el, ready } = session.stats;
+		box.appendChild(el);
+		void ready.then(() => this.addAttacks(el, f.name));
+	}
+
+	/** What a fighter can use against others, according to the stat block */
+	private offers(f: Fighter): ReturnType<typeof optionsOf> & { note: Note } | null {
+		const note = this.running ? this.note(f.link) : null;
+		if (!note) return null;
+		const callout = note.sheet ? null : statblockCallout(note.text);
+		const sheet = note.sheet ?? (callout === null ? null : fromCallout(callout, ""));
+		const offers = sheet && optionsOf(sheet);
+		return offers?.options.length ? { ...offers, note } : null;
+	}
+
+	/** Buttons next to the names of the entries that do damage */
+	private addAttacks(el: HTMLElement, attacker: string) {
+		for (const old of Array.from(el.querySelectorAll(".me-attack"))) old.remove();
+		const f = this.find(attacker);
+		const titles = Array.from(el.querySelectorAll<HTMLElement>("strong"));
+		(f && this.offers(f))?.options.forEach(({ name }, i) => {
+			const at = titles.findIndex((title) => plainName(title.textContent ?? "") === name);
+			if (at < 0) return;
+			const [title] = titles.splice(0, at + 1).slice(-1);
+			const button = createEl("button", { cls: "clickable-icon me-icon me-attack", attr: { "aria-label": t.useAttack(name) } });
+			setIcon(button, "swords");
+			button.addEventListener("click", () => this.askAttack(attacker, i));
+			title.after(button);
+		});
 	}
 
 	// ---------- Actions ----------
@@ -511,6 +556,24 @@ export class EncounterBlock extends FighterBlock {
 				if (f) this.checkConcentration(f, changeHp(f, change, amounts[i]));
 			});
 		})).open();
+	}
+
+	private askAttack(name: string, at = 0) {
+		this.change();
+		const attacker = this.find(name);
+		const offers = attacker && this.offers(attacker);
+		if (!offers) return;
+		const { selected, targets } = this.session;
+		const last = selected.size ? [...selected] : targets.get(name) ?? [];
+		const { options, multi, note } = offers;
+		new AttackModal(this.app, { attacker: name, options, multi, at, fighters: () => this.data.fighters, targets: last, picked: selected.size > 0, path: note.file.path }, (names, amounts) => {
+			targets.set(name, names);
+			if (amounts.every((n) => !n)) return;
+			this.change(() => names.forEach((target, i) => {
+				const f = this.find(target);
+				if (f && f.hp !== null) this.checkConcentration(f, changeHp(f, "damage", amounts[i]));
+			}));
+		}).open();
 	}
 
 	private askStatus(names: string[]) {
@@ -539,10 +602,11 @@ export class EncounterBlock extends FighterBlock {
 		const own = this.find(name);
 		if (!own) return;
 		this.showMenu(event, (menu) => {
+			if (this.offers(own)) menu.addItem((i) => i.setTitle(t.doAttack).setIcon("swords").onClick(() => this.askAttack(name)));
 			if (own.link) {
 				const { link } = own;
 				menu.addItem((i) => i.setTitle(this.shown()?.name === name ? t.hideStats : t.showStats).setIcon("scroll-text").onClick(() => this.toggleStats(own)));
-				menu.addItem((i) => i.setTitle(t.openNote).setIcon("file-text").onClick(() => void this.app.workspace.openLinkText(link.split("|")[0], this.path, "tab")));
+				menu.addItem((i) => i.setTitle(t.openNote).setIcon("file-text").onClick(() => this.openNote(link)));
 				menu.addSeparator();
 			}
 			menu.addItem((i) => i.setTitle(t.rename).setIcon("pencil").onClick(() => this.edit(name, "name")));

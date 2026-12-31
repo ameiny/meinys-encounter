@@ -2,6 +2,8 @@ import { Keymap, MarkdownPostProcessorContext, Notice, setIcon } from "obsidian"
 import { Block } from "./block";
 import { replaceBlock, signed, toNumber } from "./encounter";
 import { lang, number, t } from "./i18n";
+import { ActionKind, parseAction, usualKind } from "./actions";
+import { EntryModal } from "./entry-modal";
 import { explainTerm, markdown } from "./markdown";
 import { TextModal } from "./modals";
 import { hasBlockId } from "./block-id";
@@ -135,12 +137,6 @@ export class SheetBlock extends Block<Sheet> {
 		if (info && text) info.text = text;
 		else if (info) infos.splice(infos.indexOf(info), 1);
 		else if (text) infos.push({ label, text });
-	}
-
-	/** From the name of a new entry straight on to its text */
-	protected afterEnter(key: string) {
-		const { kind, entry } = this.place(key);
-		return kind === "n" && entry && !entry.text ? key.replace("n:", "e:") : null;
 	}
 
 	// ---------- Drawing ----------
@@ -287,11 +283,7 @@ export class SheetBlock extends Block<Sheet> {
 		const head = body.createEl("h4");
 		if (sectionIndex(section.title) >= 0) head.createSpan({ text: sectionTitle(section.title, lang) });
 		else this.value(head, `h:${i}`, t.name, { text: section.title, wide: true });
-		this.icon(head, "plus", t.addToSection, () => {
-			let key = "";
-			this.change((data) => (key = this.pushEntry(data, i)));
-			this.editValue(key);
-		});
+		this.icon(head, "plus", t.addToSection, () => this.newEntry(usualKind(sectionIndex(section.title)), (s) => s.sections[i]));
 		this.icon(head, "more-vertical", t.menu, (e) => this.sectionMenu(e, i));
 		const { edit } = this.session;
 		if (section.intro || edit?.key === `b:${i}`) {
@@ -303,7 +295,10 @@ export class SheetBlock extends Block<Sheet> {
 			this.value(top, `n:${i}:${j}`, t.entryName, { wide: true, fill: (el) => markdown(this.app, `${entry.name}:`, this.path, el) });
 			this.icon(top, "more-vertical", t.menu, (e) => this.entryMenu(e, i, j));
 			const quote = box.createEl("blockquote");
-			this.value(quote, `e:${i}:${j}`, t.entryText, { long: true, empty: t.entryText, ...(entry.text ? { fill: (el) => markdown(this.app, entry.text, this.path, el) } : {}) });
+			this.value(quote, `e:${i}:${j}`, t.entryText, { long: true, empty: t.entryText,
+				...(entry.text ? { fill: (el) => markdown(this.app, entry.text, this.path, el) } : {}),
+				...(entry.text && parseAction(entry.text).kind === "free" ? {} : { open: () => this.openEntry(i, j) }),
+			});
 		});
 	}
 
@@ -311,22 +306,32 @@ export class SheetBlock extends Block<Sheet> {
 
 	/** Creates the section if necessary, in its usual place */
 	private addEntry(kind: number) {
-		let key = "";
-		this.change((s) => {
-			let at = s.sections.findIndex((x) => sectionIndex(x.title) === kind);
-			if (at < 0) {
-				at = s.sections.findIndex((x) => sectionIndex(x.title) > kind);
-				if (at < 0) at = s.sections.length;
-				s.sections.splice(at, 0, { title: SECTIONS[lang][kind], intro: "", entries: [] });
-			}
-			key = this.pushEntry(s, at);
+		this.newEntry(usualKind(kind), (s) => {
+			const found = s.sections.find((x) => sectionIndex(x.title) === kind);
+			if (found) return found;
+			const section: Section = { title: SECTIONS[lang][kind], intro: "", entries: [] };
+			const at = s.sections.findIndex((x) => sectionIndex(x.title) > kind);
+			s.sections.splice(at < 0 ? s.sections.length : at, 0, section);
+			return section;
 		});
-		this.editValue(key);
 	}
 
-	private pushEntry(s: Sheet, section: number) {
-		const n = s.sections[section].entries.push({ name: t.newEntry, text: "" });
-		return `n:${section}:${n - 1}`;
+	/** Asks for the entry first, so that nothing is left behind if it is cancelled */
+	private newEntry(kind: ActionKind, section: (s: Sheet) => Section) {
+		this.change();
+		new EntryModal(this.app, this.data, this.path, null, kind, (entry) => {
+			this.session.folded = false;
+			this.change((s) => { section(s).entries.push(entry); });
+		}).open();
+	}
+
+	private openEntry(section: number, at: number) {
+		this.change();
+		const entry = this.data.sections[section]?.entries[at];
+		if (!entry) return;
+		new EntryModal(this.app, this.data, this.path, entry, usualKind(sectionIndex(this.data.sections[section].title)), (next) => {
+			this.change((s) => { s.sections[section].entries[at] = next; });
+		}).open();
 	}
 
 	private askName(title: string, taken: (name: string) => boolean, submit: (name: string) => void) {
@@ -361,12 +366,11 @@ export class SheetBlock extends Block<Sheet> {
 			}));
 			menu.addItem((i) => i.setTitle(t.ownSection).setIcon("heading").onClick(() => {
 				this.askName(t.ownSection, () => false, (title) => {
-					let key = "";
-					this.change((s) => {
-						s.sections.push({ title, intro: "", entries: [] });
-						key = this.pushEntry(s, s.sections.length - 1);
+					this.newEntry("free", (s) => {
+						const section: Section = { title, intro: "", entries: [] };
+						s.sections.push(section);
+						return section;
 					});
-					this.editValue(key);
 				});
 			}));
 		});
@@ -393,11 +397,16 @@ export class SheetBlock extends Block<Sheet> {
 	}
 
 	private entryMenu(event: MouseEvent, section: number, at: number) {
-		this.showMenu(event, (menu) => this.orderItems(menu, at, () => this.data.sections[section].entries, () => {
-			// The buttons create the section again when it is needed
-			const { entries, intro } = this.data.sections[section];
-			if (!entries.length && !intro) this.data.sections.splice(section, 1);
-		}));
+		this.showMenu(event, (menu) => {
+			menu.addItem((i) => i.setTitle(t.editInForm).setIcon("list").onClick(() => this.openEntry(section, at)));
+			menu.addItem((i) => i.setTitle(t.editAsText).setIcon("text-cursor").onClick(() => this.editValue(`e:${section}:${at}`)));
+			menu.addSeparator();
+			this.orderItems(menu, at, () => this.data.sections[section].entries, () => {
+				// The buttons create the section again when it is needed
+				const { entries, intro } = this.data.sections[section];
+				if (!entries.length && !intro) this.data.sections.splice(section, 1);
+			});
+		});
 	}
 
 	private orderItems<T>(menu: Parameters<Parameters<SheetBlock["showMenu"]>[1]>[0], at: number, list: () => T[], removed?: () => void) {

@@ -3,6 +3,7 @@ import {
 	changeHp, clean, cleanName, copy, Fighter, HpChange, hpText, isDown, ownerOf, Place, PLACE_COLORS, petsOf, signed, toNumber, totalXp, typeOf,
 } from "./encounter";
 import { CONDITIONS, number, t } from "./i18n";
+import { explainTerm } from "./markdown";
 import type { Note } from "./notes";
 
 export class ConfirmModal extends Modal {
@@ -127,7 +128,7 @@ export class PlaceModal extends Modal {
 	}
 }
 
-function onEnter(el: HTMLElement, done: () => void) {
+export function onEnter(el: HTMLElement, done: () => void) {
 	el.addEventListener("keydown", (e) => {
 		if (e.key !== "Enter" || e.isComposing) return;
 		e.preventDefault();
@@ -135,11 +136,21 @@ function onEnter(el: HTMLElement, done: () => void) {
 	});
 }
 
-const numberInput = (parent: HTMLElement, label: string, value = "") =>
+export const KIND_ICONS = { player: "user", ally: "paw-print", enemy: "ghost" };
+
+/** How many hit points are left */
+export function drawBar(parent: HTMLElement, { hp, maxHp }: Fighter) {
+	if (!maxHp) return;
+	const share = (hp ?? maxHp) / maxHp;
+	parent.createDiv({ cls: "me-bar", attr: { "data-state": share <= 0.25 ? "low" : share <= 0.5 ? "half" : "good" } })
+		.createDiv().setCssProps({ "--me-share": `${share * 100}%` });
+}
+
+export const numberInput = (parent: HTMLElement, label: string, value = "") =>
 	parent.createEl("input", { type: "text", cls: "me-number", value, attr: { inputmode: "numeric", "aria-label": label } });
 
 /** A field with a die in it, for when there is no time to roll by hand */
-function dieInput(row: HTMLElement, label: string) {
+export function dieInput(row: HTMLElement, label: string, roll = () => 1 + Math.floor(Math.random() * 20)) {
 	const box = row.createDiv("me-die");
 	const input = numberInput(box, label);
 	const button = box.createEl("button", { cls: "clickable-icon", attr: { tabindex: "-1" } });
@@ -147,7 +158,7 @@ function dieInput(row: HTMLElement, label: string) {
 	setTooltip(button, t.roll, { delay: 300 });
 	button.addEventListener("pointerdown", (e) => e.preventDefault()); // the focus stays where it is
 	button.addEventListener("click", () => {
-		input.value = String(1 + Math.floor(Math.random() * 20));
+		input.value = String(roll());
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 	});
 	return input;
@@ -165,7 +176,7 @@ export class InitiativeModal extends Modal {
 		const table = this.contentEl.createDiv("me-rolls");
 		const inputs: HTMLInputElement[] = [];
 		const head = table.createDiv("me-roll me-roll-head");
-		for (const text of ["", t.d20, t.modifierShort, t.total]) head.createDiv({ text });
+		for (const text of ["", t.d20, t.modifierShort, t.total]) explainTerm(head.createDiv().createSpan({ text }));
 
 		const add = (name: string, same: Fighter[]) => {
 			const enemy = same[0].kind === "enemy";
@@ -237,7 +248,7 @@ export class InitiativeModal extends Modal {
 }
 
 /** A row of buttons of which exactly one is chosen */
-function choice<T>(parent: HTMLElement, options: [T, string, string?][], start: T, changed: (value: T) => void) {
+export function choice<T>(parent: HTMLElement, options: [T, string, string?][], start: T, changed: (value: T) => void) {
 	const row = parent.createDiv("me-segments");
 	const buttons = options.map(([value, text, icon]) => {
 		const button = row.createEl("button", { attr: { "aria-pressed": String(value === start) } });
@@ -300,7 +311,8 @@ export class HpModal extends Modal {
 		const preview = this.contentEl.createDiv("me-hp-preview");
 		preview.toggleClass("me-several", !single);
 		const results = fighters.map((fighter, i) => {
-			preview.createSpan({ cls: "me-muted", text: single ? t.hp : fighter.name });
+			const label = preview.createSpan({ cls: "me-muted" }).createSpan({ text: single ? t.hp : fighter.name });
+			if (single) explainTerm(label);
 			preview.createSpan({ text: hpText(fighter) });
 			setIcon(preview.createSpan(), "arrow-right");
 			const result = preview.createEl("strong");

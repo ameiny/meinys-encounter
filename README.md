@@ -8,6 +8,7 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 - Turn order, rounds, hit points, temporary hit points, conditions, places and your own columns
 - Damage and healing for several targets at once, with half damage for those who made their save
 - Shows the stat block of the enemy whose turn it is
+- Attacks from the table or straight from that stat block, Multiattack included: enter the d20 and the damage dice, the plugin adds the bonuses, compares with the AC and subtracts the hit points
 - Hands out XP and carries the party's hit points over to the next fight
 - Everything is stored as readable text in your notes
 - English and German
@@ -37,6 +38,8 @@ Click any value to change it. `Tab` goes to the next one, `Esc` cancels.
 ## Enemies
 
 **New enemy** in a folder's menu creates a note with an empty stat block. Click a value to change it. XP, proficiency bonus, modifiers, saving throws, initiative and passive perception are calculated, and you can overwrite all but the modifiers and passive perception. Hit points are yours to set; only dice alone, such as `6d6`, are turned into their average. Click the title to collapse the stat block.
+
+Attacks, saving throws and reactions are filled in with a form, which suggests the attack and damage bonus of the chosen ability. They are saved as ordinary text in the wording of the rules, and existing text in this wording opens in the form too.
 
 `![[Goblin Boss#^statblock]]` embeds just the stat block. While the plugin is active, the id doesn't have to be in the note.
 
@@ -75,11 +78,11 @@ Abilities: 10, 15, 10, 10, 8, 10
 
 ```encounter-party
 - Mira | Level 4 | HP 34/34 | AC 15 | XP 2700 | Mod +3
-- Wolf (Ally of Mira) | HP 11/11 | AC 12
+- Wolf (Companion of Mira) | HP 11/11 | AC 12
 ```
 ````
 
-A companion that belongs to a player (`Ally of Mira`) shares their initiative. `(Ally)` alone rolls separately.
+A companion that belongs to a player (`Companion of Mira`) shares their initiative. `(Companion)` alone rolls separately.
 
 Values after `|` override the stat block. If you rename an enemy's note, change the name in the block too, because Obsidian doesn't update links inside code blocks.
 

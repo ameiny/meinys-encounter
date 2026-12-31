@@ -13,7 +13,9 @@ class Session {
 	shown: string | null | undefined = undefined;
 	/** Undefined: as the note says */
 	folded: boolean | undefined = undefined;
-	stats: { key: string; el: HTMLElement; component: Component } | null = null;
+	stats: { key: string; el: HTMLElement; component: Component; ready: Promise<void> } | null = null;
+	/** Whom everyone has attacked last */
+	targets = new Map<string, string[]>();
 }
 
 /** For unique ids */
@@ -34,6 +36,8 @@ interface ValueOptions {
 	long?: boolean;
 	/** Draws the value, for more than plain text */
 	fill?: (el: HTMLElement) => void;
+	/** Instead of an input */
+	open?: () => void;
 }
 
 /** A code block whose values can be edited in place and are written back into the note */
@@ -69,8 +73,6 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 	protected get labelled() { return false; }
 	/** Changing one value may change the keys of others */
 	protected follow(key: string): () => string { return () => key; }
-	/** Where to go on after Enter */
-	protected afterEnter(_key: string): string | null { return null; }
 
 	protected render() {
 		this.containerEl.empty();
@@ -150,7 +152,7 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 
 	/** A value that turns into an input when clicked */
 	protected value(parent: HTMLElement, key: string, label: string, options: ValueOptions = {}): HTMLElement {
-		const { text = "", empty, hint, fill } = options;
+		const { text = "", empty, hint, fill, open = () => this.editValue(key) } = options;
 		const { edit } = this.session;
 		if (edit?.key === key) return this.input(parent, edit, label, options);
 		// Rendered text may contain links, which a button can't
@@ -159,14 +161,14 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 		if (!fill && !text) el.addClass("me-empty");
 		el.dataset.key = key;
 		el.addEventListener("click", (e) => {
-			if (!(e.target as HTMLElement).closest("a")) this.editValue(key);
+			if (!(e.target as HTMLElement).closest("a")) open();
 		});
 		if (fill) {
 			fill(el);
 			el.addEventListener("keydown", (e) => {
 				if (e.target !== el || e.key !== "Enter") return;
 				e.preventDefault();
-				this.editValue(key);
+				open();
 			});
 		}
 		return el;
@@ -195,9 +197,7 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 			if (e.isComposing) return;
 			if (e.key === "Enter" && (!long || e.ctrlKey || e.metaKey)) {
 				e.preventDefault();
-				const next = this.afterEnter(edit.key);
 				this.change();
-				if (next) this.editValue(next);
 			} else if (e.key === "Escape") {
 				e.preventDefault();
 				this.session.edit = null;

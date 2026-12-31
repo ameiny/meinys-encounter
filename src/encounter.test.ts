@@ -221,6 +221,7 @@ void test("companions belong to a player", () => {
 	assert.equal(serialize(party, "de", "player"), source);
 	assert.equal(serialize(parse(serialize(party, "en", "player"), "player"), "de", "player"), source);
 	assert.equal(parse("- Wolf (Ally of Sir (Bob))").fighters[0].owner, "Sir (Bob)");
+	assert.equal(serialize(parse("- Wolf (Begleiter von Mira)"), "en"), "- Wolf (Companion of Mira)");
 
 	rename(party, party.fighters[0], "Vara");
 	assert.equal(party.fighters[1].owner, "Vara");

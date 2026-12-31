@@ -2,6 +2,7 @@ import { MarkdownPostProcessorContext, Notice } from "obsidian";
 import { canMove, enterHp, Fighter, hpText, move, PARTY, remove, setKind, signed } from "./encounter";
 import { Field, FighterBlock } from "./fighter-block";
 import { number, t } from "./i18n";
+import { explainTerm } from "./markdown";
 import type MeinysEncounter from "./main";
 
 export class PartyBlock extends FighterBlock {
@@ -32,11 +33,20 @@ export class PartyBlock extends FighterBlock {
 		if (fighters.length) {
 			const table = root.createDiv("me-scroll").createEl("table", { cls: "me-table" });
 			const titles = table.createTHead().insertRow();
-			for (const title of [t.name, t.level, t.ac, t.hp, t.mod, t.xp, ""]) titles.createEl("th", { text: title });
+			const columns = { name: t.name, level: t.level, ac: t.ac, hp: t.hp, mod: t.mod, xp: t.xp, menu: "" };
+			// "more": in a second line if there is little room
+			const more = (col: string) => (col === "mod" || col === "xp" ? "more" : col);
+			for (const [col, text] of Object.entries(columns)) explainTerm(titles.createEl("th", { attr: { "data-col": more(col) } }).createSpan({ text }));
 			const body = table.createTBody();
 			for (const f of fighters) {
 				const row = body.insertRow();
-				const name = row.insertCell();
+				const add = (col: keyof typeof columns) => {
+					const td = row.insertCell();
+					td.dataset.col = more(col);
+					if (more(col) === "more") td.dataset.label = columns[col];
+					return td;
+				};
+				const name = add("name");
 				name.addClass("me-name");
 				this.cell(name, f, "name", f.name, t.name);
 				if (f.kind === "ally") {
@@ -44,12 +54,12 @@ export class PartyBlock extends FighterBlock {
 					name.createEl("button", { cls: "me-cell me-owner", text, attr: { "aria-label": t.belongsTo } })
 						.addEventListener("click", (e) => this.ownerMenu(e, f));
 				}
-				this.cell(row.insertCell(), f, "level", String(f.level ?? ""), t.level);
-				this.cell(row.insertCell(), f, "ac", String(f.ac ?? ""), t.ac);
-				this.cell(row.insertCell(), f, "hp", hpText(f), t.hp, t.hpHint);
-				this.cell(row.insertCell(), f, "mod", f.mod === null ? "" : signed(f.mod), t.mod);
-				this.cell(row.insertCell(), f, "xp", f.xp === null ? "" : number(f.xp), t.xp);
-				this.icon(row.insertCell(), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
+				this.cell(add("level"), f, "level", String(f.level ?? ""), t.level);
+				this.cell(add("ac"), f, "ac", String(f.ac ?? ""), t.ac);
+				this.cell(add("hp"), f, "hp", hpText(f), t.hp, t.hpHint);
+				this.cell(add("mod"), f, "mod", f.mod === null ? "" : signed(f.mod), t.mod);
+				this.cell(add("xp"), f, "xp", f.xp === null ? "" : number(f.xp), t.xp);
+				this.icon(add("menu"), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
 			}
 		} else {
 			root.createDiv({ cls: "me-muted me-none", text: t.noParty });
