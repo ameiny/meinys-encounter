@@ -25,7 +25,9 @@ Neue Begegnungen starten mit der zuletzt gewählten oder angelegten Gruppe.
 
 ## Gruppe pflegen
 
-Gruppe anlegen, dann Spieler und Begleiter mit Stufe, RK, TP und EP eintragen. `Tab` springt ins nächste Feld. **Lange Rast** füllt alle TP auf.
+Gruppe anlegen, dann Spieler und Begleiter mit Stufe, RK, TP, Ini-Mod. (Initiative-Bonus) und EP eintragen. Der Ini-Mod. zählt nur, wenn das Plugin für jemanden würfelt. Fehlt er bei einem Begleiter, gilt der aus seinem gleichnamigen Bogen. `Tab` springt ins nächste Feld. **Lange Rast** füllt alle TP auf.
+
+**Begleiter eines Charakters:** Klick auf „Begleiter“ hinter dem Namen und den Spieler wählen. Beide haben dann immer dieselbe Initiative, und der Begleiter kommt direkt nach seinem Spieler dran. In einem laufenden Kampf geht das im Zeilenmenü mit **Gehört zu …**.
 
 ## Gegnerbögen
 
@@ -53,18 +55,28 @@ Gruppe anlegen, dann Spieler und Begleiter mit Stufe, RK, TP und EP eintragen. `
 2. **+ Gegner**: Namen tippen, mit Zahl für mehrere, z. B. `3 goblin-krieger`. Was keinen Bogen hat, lässt sich trotzdem hinzufügen.
 3. Name, TP, RK, EP und Ini-Modifikator sind pro Gegner änderbar. Der Bogen im Bestiarium bleibt dabei unverändert.
 
-EP und Schwierigkeit (Regeln 2024) stehen unter der Tabelle.
+Die Gruppe steht oben in der Tabelle. Ihre Werte kommen aus der Gruppen-Notiz und werden auch dort geändert. EP und Schwierigkeit (Regeln 2024) stehen unter der Tabelle.
+
+## Orte
+
+Für Kämpfe an mehreren Stellen, z. B. „An Deck“ und „Unter Deck“. Orte sind freiwillig: Ohne sie gibt es auch keine Spalte.
+
+- **Anlegen:** Menü oben rechts, **Ort hinzufügen**. Dann Name und Farbe wählen, die Pipette erlaubt jede andere Farbe.
+- **Zuweisen:** Klick in die Spalte **Ort**, dort lassen sich auch neue Orte anlegen. Für mehrere erst die Symbole links anklicken, dann unten **Ort**. Das geht in der Planung und im Kampf, auch für Spieler.
+- **Alle an einem Ort auswählen:** Klick auf den Spaltentitel **Ort**, z. B. für einen Feuerball. Besiegte Gegner zählen nicht mit.
+- **Name und Farbe ändern, entfernen:** ebenfalls über den Spaltentitel.
 
 ## Kampf leiten
 
-- **Kampf starten** fragt die Initiative ab: pro Gegnertyp einmal den W20 (Modifikator wird addiert), bei Spielern und Begleitern das Endergebnis.
+- **Kampf starten** fragt die Initiative ab: pro Gegnertyp einmal den W20 (Modifikator wird addiert), bei Spielern und Begleitern das Endergebnis. Das Würfel-Symbol beim W20 würfelt für dich und addiert den Modifikator.
 - **Nächster Zug** überspringt besiegte Gegner. Spieler mit 0 TP kommen weiter dran, wegen der Todesrettungswürfe. Der Befehl **Nächster Zug** kann ein Tastenkürzel bekommen.
-- **TP** anklicken: `-7` Schaden, `+5` Heilung, `t5` temporäre TP, `12` aktuelle TP, `12/30` aktuelle und maximale TP.
-- **Mehrere Ziele:** Zeilen ankreuzen, Wert eintragen, dann **Schaden**, **Halb** oder **Heilen**.
+- **Schaden und Heilung:** Klick auf die Schwerter neben den TP. Im Dialog Wert eintippen und `Enter`. Umschalten auf Heilung oder temporäre TP, Schaden auch halb oder doppelt.
+- **Schneller mit der Tastatur:** **TP** anklicken: `-7` Schaden, `+5` Heilung, `t5` temporäre TP, `12` aktuelle TP, `12/30` aktuelle und maximale TP.
+- **Mehrere Ziele:** Links auf die Symbole (Person, Pfote, Geist) klicken, sie werden zu Kästchen mit Haken. In der Leiste unten öffnet **Schaden oder Heilung** denselben Dialog für alle, mit Vorschau für jedes Ziel. Dort stellst du für jeden einzeln **Halb** (Rettungswurf geschafft, Resistenz) oder **Doppelt** (Verwundbarkeit) ein.
 - **Status:** `+` in der Zeile, Zustand wählen oder eigenen tippen. Anklicken entfernt ihn. Bei Schaden auf jemanden mit „Konzentration“ zeigt das Plugin den SG an.
 - **Gegnerbogen:** erscheint automatisch beim aktiven Gegner. Klick auf einen Namen zeigt einen anderen.
 - **Gleichstand:** Reihenfolge über das Zeilenmenü ändern.
-- **Menü oben rechts:** Verstärkung, Begleiter, eigene Spalten (z. B. Raum), Kampf beenden.
+- **Menü oben rechts:** Verstärkung, Begleiter, Orte, eigene Spalten, Kampf beenden.
 
 ## Kampf beenden
 

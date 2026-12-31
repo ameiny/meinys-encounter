@@ -9,7 +9,6 @@ class Session {
 	redo: string[] = [];
 	edit: { key: string; value: string } | null = null;
 	selected = new Set<string>();
-	amount = "";
 	/** Whose stat block is shown; undefined: whoever's turn it is, null: none */
 	shown: string | null | undefined = undefined;
 	/** Undefined: as the note says */
@@ -258,7 +257,7 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 		const menu = new Menu();
 		fill(menu);
 		// Opened with the keyboard there is no mouse position
-		const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const at = ((e.currentTarget ?? e.target) as Element).getBoundingClientRect();
 		if (e.detail) menu.showAtMouseEvent(e);
 		else menu.showAtPosition({ x: at.left, y: at.bottom });
 	}

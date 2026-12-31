@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { clean, cleanName, Encounter, Fighter, freeName, Kind, newFighter, parse, place, rename, serialize, toNumber } from "./encounter";
+import { assign, clean, cleanName, Encounter, Fighter, freeName, Kind, newFighter, parse, place, rename, serialize, toNumber } from "./encounter";
 import { lang, t } from "./i18n";
 import { TextModal } from "./modals";
 
@@ -72,13 +72,31 @@ export abstract class FighterBlock extends Block<Encounter> {
 		return String(f[field as "init" | "ac" | "xp" | "mod" | "level"] ?? "");
 	}
 
+	/** The players a companion can belong to */
+	protected players() { return this.data.fighters.filter((f) => f.kind === "player"); }
+
+	protected ownerMenu(event: MouseEvent, { name, owner }: Fighter) {
+		const give = (to: Fighter | null) => () => this.change((e) => {
+			const pet = this.find(name);
+			if (pet) assign(e, pet, to && (this.find(to.name) ?? to));
+		});
+		this.showMenu(event, (menu) => {
+			for (const f of this.players()) menu.addItem((i) => i.setTitle(f.name).setIcon("user").setChecked(f.name.toLowerCase() === owner?.toLowerCase()).onClick(give(f)));
+			menu.addSeparator();
+			menu.addItem((i) => i.setTitle(t.nobody).setIcon("paw-print").setChecked(!owner).onClick(give(null)));
+		});
+	}
+
+	/** Whose names are taken */
+	protected everyone() { return this.data.fighters; }
+
 	protected askName(kind: Kind) {
 		new TextModal(this.app, {
 			title: kind === "player" ? t.newPlayer : t.newAlly,
 			error: t.nameError,
 			submit: (value) => {
 				const name = cleanName(value);
-				if (!name || freeName(this.data.fighters, name, false) !== name) return false;
+				if (!name || freeName(this.everyone(), name, false) !== name) return false;
 				const f = newFighter(name, kind);
 				this.change((e) => { e.fighters.push(f); });
 				this.edit(name, this.data.round ? "init" : this.kind === "enemy" ? "hp" : kind === "player" ? "level" : "ac");

@@ -1,14 +1,15 @@
-import { Component, Keymap, MarkdownPostProcessorContext, MarkdownRenderer, Notice, TFile } from "obsidian";
+import { Component, Keymap, MarkdownPostProcessorContext, MarkdownRenderer, Menu, Notice, setIcon, TFile } from "obsidian";
 import {
-	addStatus, budget, concentrationDc, copy, damage, difficulty, ENCOUNTER, enterHp, Fighter, firstBlock, freeName, heal, isColumnName, isDown, linkName, move, newFighter, parse,
-	PARTY, place, remove, reset, serialize, signed, start, step, toNumber, totalXp, typeOf, updateParty, withStats,
+	addPlace, addStatus, budget, canMove, changePlace, concentrationDc, copy, difficulty, ENCOUNTER, enterHp, Fighter, firstBlock, freeColor, freeName, isColumnName, isDown, isRemark, linkName, move, newFighter, parse, placeColor,
+	changeHp, hpText, PARTY, place, remove, reset, serialize, signed, start, step, toNumber, totalXp, typeOf, updateParty, withRemarks, withStats,
 } from "./encounter";
 import { Field, FighterBlock } from "./fighter-block";
 import { isConcentration, lang, number, t } from "./i18n";
-import { ConfirmModal, EnemyChoice, EnemyModal, FinishModal, InitiativeModal, Outcome, PartyModal, StatusModal, TextModal } from "./modals";
+import { ConfirmModal, EnemyChoice, EnemyModal, FinishModal, HpModal, InitiativeModal, Outcome, PartyModal, placeCss, PlaceModal, StatusModal, TextModal } from "./modals";
 import { enemies, load, noteStatblock, parties, peek, readNow, resolve, writeBlock } from "./notes";
-import { hpText } from "./party-block";
 import type MeinysEncounter from "./main";
+
+const KIND_ICONS = { player: "user", ally: "paw-print", enemy: "ghost" };
 
 export class EncounterBlock extends FighterBlock {
 	constructor(plugin: MeinysEncounter, el: HTMLElement, source: string, ctx: MarkdownPostProcessorContext) {
@@ -61,10 +62,35 @@ export class EncounterBlock extends FighterBlock {
 	/** Members of the party that aren't listed in the block, which is everyone until the fight starts */
 	private guests() { return this.party()?.fighters ?? []; }
 
+	/** The party in the table while planning, afterwards it is part of the fight */
+	private members() { return this.planning ? withRemarks(this.data, this.guests()) : []; }
+	/** Everyone who has a line of their own */
+	private listed() { return this.planning ? this.data.fighters.filter((f) => !isRemark(f, this.guests())) : this.data.fighters; }
+	protected everyone() { return [...this.members(), ...this.listed()]; }
+
+	/** Members of the party get a line as soon as there is something to say about them */
+	protected find(name: string) {
+		const f = super.find(name);
+		const member = f || !this.planning ? undefined : this.guests().find((g) => g.name === name);
+		return member ? newFighter(name, member.kind, { owner: member.owner }) : f;
+	}
+	private keep(f: Fighter) {
+		const { data } = this;
+		if (!this.planning) return;
+		if (!data.fighters.includes(f)) data.fighters.unshift(f);
+		if (isRemark(f, this.guests()) && !f.place && !Object.keys(f.extra).length) data.fighters = data.fighters.filter((o) => o !== f);
+	}
+
+	protected players() { return [...super.players(), ...(this.planning ? this.guests().filter((f) => f.kind === "player") : [])]; }
+
 	// ---------- Editing values ----------
 
 	protected enter(f: Fighter, field: Field, value: string) {
-		if (field !== "hp") return this.enterCommon(f, field, value);
+		if (field !== "hp") {
+			const fine = this.enterCommon(f, field, value);
+			if (fine) this.keep(f);
+			return fine;
+		}
 		if (this.planning) {
 			const n = value ? toNumber(value) : null;
 			if (value && (n === null || n < 1)) return false;
@@ -96,7 +122,7 @@ export class EncounterBlock extends FighterBlock {
 
 	protected draw(root: HTMLElement) {
 		root.toggleClass("me-finished", this.finished);
-		const names = new Set(this.data.fighters.map((f) => f.name));
+		const names = new Set(this.everyone().map((f) => f.name));
 		for (const name of this.session.selected) if (!names.has(name)) this.session.selected.delete(name);
 		if (this.planning) this.drawPlan(root);
 		else this.drawFight(root);
@@ -117,25 +143,19 @@ export class EncounterBlock extends FighterBlock {
 		this.undoButtons(right);
 		this.icon(right, "more-vertical", t.menu, (e) => this.showMenu(e, (menu) => {
 			menu.addItem((i) => i.setTitle(t.newAlly).setIcon("user-plus").onClick(() => this.askName("ally")));
+			menu.addItem((i) => i.setTitle(t.addPlace).setIcon("map-pin").onClick(() => this.askPlace()));
 			menu.addItem((i) => i.setTitle(t.addColumn).setIcon("columns-3").onClick(() => this.addColumn()));
 		}));
 		if (data.party && !party && this.note(data.party) !== undefined) root.createDiv({ cls: "me-error", text: t.partyMissing(linkName(data.party)) });
-		if (party?.fighters.length) {
-			const list = root.createDiv("me-party");
-			for (const f of party.fighters) {
-				const item = list.createSpan("me-member");
-				item.createSpan({ text: f.name });
-				if (f.maxHp !== null) item.createSpan({ cls: "me-muted", text: hpText(f) });
-			}
-		}
-
-		if (data.fighters.length) this.drawTable(root);
-		else root.createDiv({ cls: "me-muted me-none", text: t.noEnemies });
+		const listed = this.listed();
+		if (this.everyone().length) this.drawTable(root);
+		if (!listed.length) root.createDiv({ cls: "me-muted me-none", text: t.noEnemies });
+		this.drawSelection(root);
 
 		const foot = root.createDiv("me-foot");
 		this.button(foot, t.addEnemy, () => void this.addEnemies());
-		const foes = data.fighters.map((f) => this.full(f));
-		if (!data.fighters.length) return;
+		const foes = listed.map((f) => this.full(f));
+		if (!listed.length) return;
 		const summary = foot.createDiv("me-summary");
 		const xp = totalXp(foes);
 		const players = this.guests().filter((f) => f.kind === "player");
@@ -172,6 +192,7 @@ export class EncounterBlock extends FighterBlock {
 			if (this.running) {
 				menu.addItem((i) => i.setTitle(t.newEnemy).setIcon("swords").onClick(() => void this.addEnemies()));
 				menu.addItem((i) => i.setTitle(t.newAlly).setIcon("user-plus").onClick(() => this.askName("ally")));
+				menu.addItem((i) => i.setTitle(t.addPlace).setIcon("map-pin").onClick(() => this.askPlace()));
 				menu.addItem((i) => i.setTitle(t.addColumn).setIcon("columns-3").onClick(() => this.addColumn()));
 				menu.addSeparator();
 				menu.addItem((i) => i.setTitle(t.endFight).setIcon("flag").onClick(() => this.finish()));
@@ -193,7 +214,7 @@ export class EncounterBlock extends FighterBlock {
 		const table = root.createDiv("me-scroll").createEl("table", { cls: "me-table" });
 		const titles = table.createTHead().insertRow();
 		const title = (text: string) => titles.createEl("th", { text });
-		if (running) title("");
+		title("");
 		if (!planning) title(t.init);
 		title(t.name);
 		title(t.hp);
@@ -204,35 +225,57 @@ export class EncounterBlock extends FighterBlock {
 		} else {
 			title(t.status);
 		}
+		const titleButton = (text: string, open: (e: MouseEvent) => void) => {
+			const button = titles.createEl("th").createEl("button", { cls: "me-cell me-title-menu", text });
+			setIcon(button.createSpan(), "chevron-down");
+			button.addEventListener("click", open);
+		};
+		if (data.places.length) {
+			if (this.finished) title(t.place);
+			else titleButton(t.place, (e) => this.placesMenu(e));
+		}
 		for (const column of data.columns) {
-			const th = titles.createEl("th");
-			if (this.finished) th.setText(column);
+			if (this.finished) title(column);
 			else {
-				th.createEl("button", { cls: "me-cell", text: column }).addEventListener("click", (e) => this.showMenu(e, (menu) => {
+				titleButton(column, (e) => this.showMenu(e, (menu) => {
 					menu.addItem((i) => i.setTitle(t.removeColumn(column)).setIcon("trash-2").setWarning(true).onClick(() => this.change((d) => {
 						d.columns = d.columns.filter((c) => c !== column);
-						for (const f of d.fighters) delete f.extra[column];
+						for (const f of [...d.fighters]) {
+							delete f.extra[column];
+							this.keep(f);
+						}
 					})));
 				}));
 			}
 		}
 		if (!this.finished) title("");
 
-		const body = table.createTBody();
-		for (const own of data.fighters) {
+		const members = this.members();
+		const parts = [table.createTBody()];
+		if (members.length) parts.push(table.createTBody());
+		for (const own of [...members, ...this.listed()]) {
+			// The values of the party belong to its note
+			const member = members.includes(own);
+			const body = parts[member ? 0 : parts.length - 1];
 			const f = planning ? this.full(own) : own;
 			const row = body.insertRow();
 			row.dataset.kind = f.kind;
 			row.toggleClass("is-active", running && data.active === f.name);
-			row.toggleClass("is-down", !planning && isDown(f));
+			row.toggleClass("is-down", (!planning || member) && isDown(f));
+			row.toggleClass("is-selected", this.session.selected.has(f.name));
 			const cell = (field: Field, text: string, label: string, hint = "") => {
 				const td = row.insertCell();
 				if (this.finished) td.setText(text || "–");
+				else if (member && !field.startsWith("x:")) td.createSpan({ cls: text ? "me-plain" : "me-plain me-muted", text: text || "–" });
 				else this.cell(td, own, field, text, label, hint);
 				return td;
 			};
-			if (running) {
-				const box = row.insertCell().createEl("input", { type: "checkbox", attr: { "aria-label": t.select(f.name) } });
+			const label = f.kind === "enemy" ? t.enemyNote : t[f.kind];
+			const kind = row.insertCell().createDiv("me-kind");
+			setIcon(kind.createSpan({ attr: { "aria-label": label, role: "img" } }), KIND_ICONS[f.kind]);
+			if (!this.finished) {
+				// Lies on top of the icon, visible when hovered or checked
+				const box = kind.createEl("input", { type: "checkbox", attr: { "aria-label": `${label}: ${t.select(f.name)}` } });
 				box.checked = this.session.selected.has(f.name);
 				box.addEventListener("click", () => {
 					if (box.checked) this.session.selected.add(f.name);
@@ -241,10 +284,13 @@ export class EncounterBlock extends FighterBlock {
 				});
 			}
 			if (!planning) cell("init", String(f.init ?? ""), t.init);
-			this.drawName(row.insertCell(), f);
+			const name = row.insertCell();
+			this.drawName(name, f);
+			if (member && f.level !== null) name.createSpan({ cls: "me-muted", text: `${t.level} ${f.level}` });
 			const hp = cell("hp", hpText(f), t.hp, planning ? "" : t.hpHint);
 			hp.addClass("me-hp");
-			if (!planning && f.maxHp) {
+			if (running && f.hp !== null && !this.isEditing(f.name, "hp")) this.icon(hp, "swords", t.changeHp, () => this.askHp([f]));
+			if ((!planning || member) && f.maxHp) {
 				const share = (f.hp ?? f.maxHp) / f.maxHp;
 				hp.createDiv({ cls: "me-bar", attr: { "data-state": share <= 0.25 ? "low" : share <= 0.5 ? "half" : "good" } })
 					.createDiv().setCssProps({ "--me-share": `${share * 100}%` });
@@ -253,13 +299,15 @@ export class EncounterBlock extends FighterBlock {
 			if (planning) {
 				if (f.kind === "enemy") cell("xp", f.xp === null ? "" : number(f.xp), t.xp);
 				else row.insertCell();
-				if (f.kind === "enemy") cell("mod", f.mod === null ? "" : signed(f.mod), t.mod);
+				if (f.kind === "enemy" || member) cell("mod", f.mod === null ? "" : signed(f.mod), t.mod);
 				else row.insertCell();
 			} else {
 				this.drawStatus(row.insertCell(), f);
 			}
+			if (data.places.length) this.drawPlace(row.insertCell(), f);
 			for (const column of data.columns) cell(`x:${column}`, f.extra[column] ?? "", column);
-			if (!this.finished) this.icon(row.insertCell(), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
+			if (member) row.insertCell();
+			else if (!this.finished) this.icon(row.insertCell(), "more-vertical", t.menu, (e) => this.rowMenu(e, f));
 		}
 	}
 
@@ -276,7 +324,88 @@ export class EncounterBlock extends FighterBlock {
 			if (type !== f.name) td.createSpan({ cls: "me-muted", text: type });
 		} else {
 			td.createSpan({ cls: "me-plain", text: f.name });
+			if (f.kind === "ally" && f.owner) td.createSpan({ cls: "me-muted", text: t.of(f.owner) });
 		}
+	}
+
+	private dot(parent: HTMLElement | DocumentFragment, place: string) {
+		parent.createSpan("me-dot").setCssProps({ "--me-place": placeCss(placeColor(this.data, place)) });
+	}
+
+	private drawPlace(td: HTMLElement, f: Fighter) {
+		const box = this.finished ? td : td.createEl("button", { cls: "me-cell me-place", attr: { "aria-label": t.place } });
+		if (f.place) this.dot(box, f.place);
+		else box.addClass("me-empty");
+		box.createSpan({ text: f.place ?? "–" });
+		if (!this.finished) box.addEventListener("click", (e) => this.placeMenu(e, [f.name]));
+	}
+
+	/** Everything about places as a whole is in the menu of the column's title */
+	private placesMenu(event: MouseEvent) {
+		const { selected } = this.session;
+		this.showMenu(event, (menu) => {
+			for (const { name } of this.data.places) {
+				const there = this.everyone().filter((f) => f.place === name && !(f.kind === "enemy" && isDown(f))).map((f) => f.name);
+				menu.addItem((i) => i.setTitle(this.withDot(name, t.selectPlace(name, there.length))).setDisabled(!there.length).onClick(() => {
+					selected.clear();
+					for (const f of there) selected.add(f);
+					this.change();
+				}));
+			}
+			menu.addSeparator();
+			for (const { name } of this.data.places) menu.addItem((i) => i.setTitle(t.editPlace(name)).setIcon("pencil").onClick(() => this.editPlace(name)));
+			menu.addItem((i) => i.setTitle(t.newPlace).setIcon("plus").onClick(() => this.askPlace()));
+		});
+	}
+
+	private withDot(place: string, text: string) {
+		return createFragment((title) => {
+			this.dot(title, place);
+			title.append(text);
+		});
+	}
+
+	private editPlace(place: string) {
+		new PlaceModal(this.app, t.editPlace(place), { name: place, color: placeColor(this.data, place) }, (next) => {
+			let fine = false;
+			this.change((d) => (fine = changePlace(d, place, next)));
+			return fine;
+		}, () => this.change((d) => {
+			changePlace(d, place, null);
+			for (const f of [...d.fighters]) this.keep(f);
+		})).open();
+	}
+
+	private setPlace(names: string[], place: string | null) {
+		for (const name of names) {
+			const f = this.find(name);
+			if (!f) continue;
+			f.place = place;
+			this.keep(f);
+		}
+	}
+
+	private placeMenu(event: MouseEvent, names: string[]) {
+		const now = this.everyone().filter((f) => names.includes(f.name));
+		const add = (menu: Menu, title: string | DocumentFragment, place: string | null) => menu.addItem((i) => i.setTitle(title)
+			.setChecked(now.every((f) => f.place === place)).onClick(() => this.change(() => this.setPlace(names, place))));
+		this.showMenu(event, (menu) => {
+			for (const { name } of this.data.places) add(menu, this.withDot(name, name), name);
+			if (now.some((f) => f.place)) add(menu, t.noPlace, null);
+			menu.addSeparator();
+			menu.addItem((i) => i.setTitle(t.newPlace).setIcon("plus").onClick(() => this.askPlace(names)));
+		});
+	}
+
+	private askPlace(names: string[] = []) {
+		new PlaceModal(this.app, t.addPlace, { name: "", color: freeColor(this.data) }, ({ name, color }) => {
+			let place: string | null = null;
+			this.change((d) => {
+				place = addPlace(d, name, color);
+				if (place) this.setPlace(names, place);
+			});
+			return place !== null;
+		}).open();
 	}
 
 	private drawStatus(td: HTMLElement, f: Fighter) {
@@ -295,37 +424,17 @@ export class EncounterBlock extends FighterBlock {
 		if (!this.finished) this.icon(box, "plus", t.addStatus, () => this.askStatus([f.name]));
 	}
 
-	/** Damage, healing and status for several fighters at once */
+	/** Damage, healing, status and place for several fighters at once */
 	private drawSelection(root: HTMLElement) {
 		const { session } = this;
 		if (!session.selected.size) return;
 		const bar = root.createDiv("me-selection");
 		bar.createSpan({ text: t.selected(session.selected.size) });
-		const input = bar.createEl("input", { type: "text", cls: "me-number", value: session.amount, attr: { inputmode: "numeric", placeholder: t.amount, "aria-label": t.amount } });
-		input.addEventListener("input", () => (session.amount = input.value));
-		const apply = (act: (f: Fighter, amount: number) => void) => () => {
-			const amount = toNumber(session.amount);
-			if (amount === null || amount < 0) {
-				input.focus();
-				return;
-			}
-			session.amount = "";
-			this.change((e) => {
-				for (const f of e.fighters) if (session.selected.has(f.name)) act(f, amount);
-			});
-		};
-		const hurt = (f: Fighter, amount: number) => {
-			damage(f, amount);
-			this.checkConcentration(f, amount);
-		};
-		input.addEventListener("keydown", (e) => {
-			e.stopPropagation();
-			if (e.key === "Enter" && !e.isComposing) apply(hurt)();
-		});
-		this.button(bar, t.damage, apply(hurt), "mod-warning");
-		this.button(bar, t.half, apply((f, n) => hurt(f, Math.floor(n / 2)))).setAttribute("aria-label", t.halfHint);
-		this.button(bar, t.heal, apply(heal));
-		this.button(bar, t.status, () => this.askStatus([...session.selected]));
+		const targets = this.data.fighters.filter((f) => session.selected.has(f.name) && f.hp !== null);
+		if (this.running && targets.length) this.button(bar, t.changeHp, () => this.askHp(targets));
+		if (this.running) this.button(bar, t.status, () => this.askStatus([...session.selected]));
+		const button = this.button(bar, t.place, () => undefined);
+		button.addEventListener("click", (e) => this.placeMenu(e, [...session.selected]));
 		this.icon(bar, "x", t.clear, () => {
 			session.selected.clear();
 			this.change();
@@ -395,6 +504,15 @@ export class EncounterBlock extends FighterBlock {
 		this.change((e) => step(e, direction));
 	}
 
+	private askHp(fighters: Fighter[]) {
+		new HpModal(this.app, fighters, (change, amounts) => this.change(() => {
+			fighters.forEach(({ name }, i) => {
+				const f = this.find(name);
+				if (f) this.checkConcentration(f, changeHp(f, change, amounts[i]));
+			});
+		})).open();
+	}
+
 	private askStatus(names: string[]) {
 		new StatusModal(this.app, (status) => this.change((e) => {
 			for (const f of e.fighters) if (names.includes(f.name)) addStatus(f, status);
@@ -418,8 +536,8 @@ export class EncounterBlock extends FighterBlock {
 			const f = this.find(name);
 			if (f) edit(f);
 		});
-		const at = this.data.fighters.findIndex((f) => f.name === name);
-		const own = this.data.fighters[at];
+		const own = this.find(name);
+		if (!own) return;
 		this.showMenu(event, (menu) => {
 			if (own.link) {
 				const { link } = own;
@@ -438,8 +556,15 @@ export class EncounterBlock extends FighterBlock {
 					this.data.fighters.splice(this.data.fighters.indexOf(f) + 1, 0, twin);
 				})));
 			}
-			if (at > 0) menu.addItem((i) => i.setTitle(t.moveUp).setIcon("arrow-up").onClick(act((f) => move(this.data, f, -1))));
-			if (at < this.data.fighters.length - 1) menu.addItem((i) => i.setTitle(t.moveDown).setIcon("arrow-down").onClick(act((f) => move(this.data, f, 1))));
+			if (own.kind === "ally") menu.addItem((i) => i.setTitle(t.belongsTo).setIcon("link").onClick(() => this.ownerMenu(event, own)));
+			const list = () => ({ ...this.data, fighters: this.listed() });
+			const by = (direction: 1 | -1) => act((f) => {
+				const next = list();
+				move(next, f, direction);
+				this.data.fighters = [...this.data.fighters.filter((o) => !next.fighters.includes(o)), ...next.fighters];
+			});
+			if (canMove(list(), own, -1)) menu.addItem((i) => i.setTitle(t.moveUp).setIcon("arrow-up").onClick(by(-1)));
+			if (canMove(list(), own, 1)) menu.addItem((i) => i.setTitle(t.moveDown).setIcon("arrow-down").onClick(by(1)));
 			menu.addSeparator();
 			menu.addItem((i) => i.setTitle(t.remove).setIcon("trash-2").setWarning(true).onClick(act((f) => remove(this.data, f))));
 		});
@@ -450,8 +575,13 @@ export class EncounterBlock extends FighterBlock {
 	}
 
 	private async setParty(file: TFile) {
-		await load(this.app, file.path, "");
-		this.change((e) => (e.party = this.app.metadataCache.fileToLinktext(file, this.path)));
+		const next = (await load(this.app, file.path, ""))?.party?.fighters ?? [];
+		const before = this.guests();
+		this.change((e) => {
+			e.party = this.app.metadataCache.fileToLinktext(file, this.path);
+			// Remarks about members of the old party would become fighters of their own
+			if (this.planning) e.fighters = e.fighters.filter((f) => !isRemark(f, before) || isRemark(f, next));
+		});
 		this.plugin.rememberParty(file);
 	}
 
@@ -492,15 +622,20 @@ export class EncounterBlock extends FighterBlock {
 	private async startFight() {
 		this.change();
 		await this.loadNotes();
-		const fighters = this.guests().map((f): Fighter => ({ ...copy(f), level: null, xp: null, init: null }));
-		for (const own of this.data.fighters) {
+		const fighters = this.members().map((f): Fighter => ({ ...f, level: null, xp: null, init: null }));
+		for (const own of this.listed()) {
 			const f = copy(this.full(own));
 			f.name = freeName(fighters, f.name, false);
 			fighters.push(f);
 		}
+		// Companions often have a stat block of the same name
+		await Promise.all(fighters.map(async (f) => {
+			if (f.kind === "ally") f.mod ??= (await load(this.app, f.link ?? f.name, this.path))?.stats.mod ?? null;
+		}));
 		new InitiativeModal(this.app, fighters, t.startFight, (init) => {
 			for (const f of fighters) f.init = init.get(f.name) ?? null;
 			this.session.shown = undefined;
+			this.session.selected.clear();
 			this.change((e) => start(e, fighters));
 		}).open();
 	}

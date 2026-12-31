@@ -14,8 +14,6 @@
 .meinys-encounter button.me-icon:hover { background: var(--background-modifier-hover); }
 
 /* Planning */
-.me-party { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.me-member { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 8px; background: var(--background-secondary); border-radius: var(--radius-s); }
 .me-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .me-difficulty { padding: 1px 8px; border-radius: var(--radius-l); background: rgba(var(--me-rgb), 0.18); font-size: var(--font-ui-small); }
 .me-difficulty[data-level="low"] { --me-rgb: var(--color-green-rgb); }
@@ -32,29 +30,64 @@
 .meinys-encounter table.me-table tr { background: transparent; }
 .meinys-encounter:not(.me-finished) table.me-table td:last-child { width: 30px; text-align: end; }
 .me-finished table.me-table td { padding: 5px 8px; }
-.meinys-encounter table.me-table tr > td:first-child { border-inline-start: 3px solid transparent; }
-.meinys-encounter table.me-table tr[data-kind="player"] > td:first-child { border-inline-start-color: var(--color-blue); }
-.meinys-encounter table.me-table tr[data-kind="ally"] > td:first-child { border-inline-start-color: var(--color-green); }
-.meinys-encounter table.me-table tr[data-kind="enemy"] > td:first-child { border-inline-start-color: var(--color-red); }
+.meinys-encounter table.me-table tr > td:first-child { border-inline-start: 3px solid var(--me-kind, transparent); }
+.me-kind { position: relative; width: 18px; margin-inline: 4px 2px; color: var(--me-kind); --icon-size: 18px; }
+.meinys-encounter table.me-table td:has(> .me-kind) { width: 1px; }
+/* Blue tones for the own side. Green is left to the hit points. */
+.meinys-encounter table.me-table tr[data-kind="player"] { --me-kind: color-mix(in srgb, var(--color-blue) 70%, var(--color-cyan)); }
+.meinys-encounter table.me-table tr[data-kind="ally"] { --me-kind: color-mix(in srgb, var(--color-cyan) 80%, var(--color-blue)); }
+.meinys-encounter table.me-table tr[data-kind="enemy"] { --me-kind: var(--color-red); }
 .meinys-encounter table.me-table tr.is-active { background: var(--background-modifier-active-hover); }
+.meinys-encounter table.me-table tr.is-selected { background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
 .meinys-encounter table.me-table tr.is-active .me-name { font-weight: var(--font-semibold); }
 .meinys-encounter table.me-table tr.is-down[data-kind="enemy"] { opacity: 0.55; }
 .meinys-encounter table.me-table tr.is-down[data-kind="enemy"] .me-name > :first-child { text-decoration: line-through; }
 /* Players and companions at 0 are dying, not dead */
 .meinys-encounter table.me-table tr.is-down:not([data-kind="enemy"]) .me-name > :first-child { color: var(--text-error); }
-.meinys-encounter table.me-table input[type="checkbox"] { display: block; margin: 0 4px; }
+.me-kind > span { display: flex; }
+.meinys-encounter .me-kind input[type="checkbox"] { position: absolute; inset: 0; margin: auto; opacity: 0; }
+/* Larger area to click and tap */
+.meinys-encounter .me-kind input[type="checkbox"]::before { content: ""; position: absolute; inset: -12px -8px; }
+.meinys-encounter .me-kind input[type="checkbox"]:is(:checked, :focus-visible) { opacity: 1; }
+.me-kind:has(input:is(:checked, :focus-visible)) > span { visibility: hidden; }
+@media (hover: hover) {
+	.meinys-encounter .me-kind input[type="checkbox"]:hover { opacity: 1; }
+	.me-kind:has(input:hover) > span { visibility: hidden; }
+}
 .me-name .me-muted { margin-inline-start: 4px; }
 .meinys-encounter button.me-cell { justify-content: flex-start; min-width: 28px; height: 26px; padding: 2px 4px; border: none; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: var(--text-normal); font-size: inherit; font-weight: inherit; cursor: pointer; }
 .meinys-encounter button.me-cell:hover { background: var(--background-modifier-hover); }
+.meinys-encounter button.me-owner { color: var(--text-muted); font-size: var(--font-ui-small); }
 .meinys-encounter button.me-cell.me-empty { color: var(--text-faint); }
 .me-plain { padding: 0 4px; }
 .meinys-encounter input.me-input { width: 64px; height: 26px; padding: 2px 4px; font-size: inherit; }
 .meinys-encounter input.me-input.me-wide { width: 130px; }
-.me-hp { min-width: 72px; }
+.me-hp { min-width: 104px; }
+.me-hp > .me-icon { float: inline-end; color: var(--text-faint); }
+.me-hp > .me-icon:hover { color: var(--text-normal); }
 .me-bar { height: 3px; margin: 0 4px 2px; border-radius: 2px; background: var(--background-modifier-border); overflow: hidden; }
 .me-bar > div { width: var(--me-share, 0); height: 100%; background: var(--color-green); }
 .me-bar[data-state="half"] > div { background: var(--color-orange); }
 .me-bar[data-state="low"] > div { background: var(--color-red); }
+/* The enemies are apart from the party */
+.me-table tbody + tbody::before { content: ""; display: table-row; height: 14px; }
+.me-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--me-place); }
+/* White would be invisible in the light theme */
+.theme-light .me-dot, .theme-light .me-colors > button { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.meinys-encounter button.me-place { gap: 6px; }
+.menu-item .me-dot { margin-inline-end: 8px; }
+.meinys-encounter button.me-title-menu { gap: 2px; --icon-size: 12px; }
+.me-title-menu > span { display: flex; opacity: 0.6; }
+.modal-button-container > .me-remove { margin-inline-end: auto; color: var(--text-error); }
+.me-finished td > .me-dot { margin-inline-end: 6px; }
+.me-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.me-colors > :is(button, label) { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: var(--me-place, var(--background-modifier-hover)); cursor: pointer; }
+.theme-dark .me-colors > button { box-shadow: none; }
+.me-colors > :is(button, label):hover { background: var(--me-place, var(--background-modifier-hover)); filter: brightness(1.15); }
+.me-colors > :is([aria-pressed="true"], .is-chosen, :focus-visible, :focus-within) { outline: 2px solid var(--text-normal); outline-offset: 2px; }
+.me-own-color { position: relative; --icon-size: 11px; }
+.me-own-color span { display: flex; }
+.me-own-color input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .me-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 90px; }
 .meinys-encounter .me-chip { height: auto; padding: 1px 8px; border: none; border-radius: var(--radius-l); background: var(--background-modifier-hover); box-shadow: none; color: var(--text-normal); font-size: var(--font-ui-smaller); line-height: 1.5; }
 .meinys-encounter button.me-chip { cursor: pointer; }
@@ -62,12 +95,16 @@
 
 .me-selection { position: sticky; bottom: 8px; z-index: 1; margin-top: 8px; padding: 8px; background: var(--background-secondary); border: 1px solid var(--background-modifier-border-hover); border-radius: var(--radius-m); }
 input.me-number { width: 84px; }
-.me-stats { margin-top: 12px; white-space: normal; }
+.me-stats { margin-top: 24px; white-space: normal; }
 .me-stats .callout { margin: 0; }
 
 /* Obsidian's button for editing the code block would cover the menu at the top right */
 .cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party, .block-language-encounter-enemy) ~ :is(.embed-actions, .edit-block-button) { top: auto; bottom: 4px; }
 .cm-embed-block .me-foot { padding-inline-end: 28px; }
+/* Without buttons at the bottom, Obsidian's button gets a strip of its own */
+.cm-embed-block .meinys-encounter:not(.me-sheet, :has(> .me-foot:last-child)) { padding-bottom: 40px; }
+.cm-embed-block > .block-language-encounter ~ :is(.embed-actions, .edit-block-button) { bottom: 8px; }
+.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party):has(.me-foot:last-child) ~ :is(.embed-actions, .edit-block-button) { bottom: 13px; }
 .cm-embed-block .me-sheet .is-collapsed .me-right { margin-inline-end: 24px; }
 .cm-embed-block > .block-language-encounter-enemy:has(.is-collapsed) ~ :is(.embed-actions, .edit-block-button) { bottom: calc(50% - 13px); }
 
@@ -157,16 +194,48 @@ input.me-number { width: 84px; }
 /* Dialogs */
 body:not(.is-phone) .me-small-modal { width: 360px; }
 .me-small-modal input { width: 100%; }
+body:not(.is-phone) .me-initiative { width: 420px; }
 .me-rolls { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.me-roll { display: flex; align-items: center; gap: 8px; }
-.me-roll-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.me-roll input.me-number { width: 76px; }
-.me-roll input.me-mod { width: 48px; }
-.me-roll-total { width: 40px; font-variant-numeric: tabular-nums; }
-.me-choice-title { margin: 10px 0 4px; font-weight: var(--font-semibold); }
-.me-choice { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.me-choice label, .me-bonus { display: inline-flex; align-items: center; gap: 6px; }
-.me-bonus { margin-top: 12px; }
+.me-roll { display: grid; grid-template-columns: minmax(0, 1fr) 68px 48px 68px; align-items: center; gap: 8px; }
+.me-roll-head { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.me-roll-head > div { padding-inline-start: 8px; }
+.me-roll-name { overflow-wrap: anywhere; }
+.me-roll input.me-number { width: 100%; padding-inline: 8px; font-variant-numeric: tabular-nums; }
+.me-roll input.me-number:read-only { border-color: transparent; background: var(--background-secondary); color: var(--text-muted); cursor: default; }
+.me-roll > input.me-number:last-child { font-weight: var(--font-semibold); color: var(--text-normal); }
+.me-roll input.me-number:read-only:focus { box-shadow: none; }
+.me-die:has(input:read-only) button { visibility: hidden; }
+.me-die { position: relative; }
+.me-roll .me-die input.me-number { padding-inline-end: 28px; }
+.me-die button { position: absolute; top: 0; bottom: 0; inset-inline-end: 2px; height: auto; margin-block: 3px; padding: 0 4px; background: transparent; box-shadow: none; color: var(--text-faint); }
+.me-die button:hover { color: var(--text-normal); }
+body:not(.is-phone) .me-hp-modal { width: 320px; }
+.me-hp-modal .modal-content { display: flex; flex-direction: column; gap: 10px; }
+.me-hp-modal input.me-number { width: 100%; height: 44px; font-size: var(--font-ui-larger); text-align: center; }
+.me-segments { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-m); background: var(--background-secondary); }
+.me-segments button { flex: 1; gap: 6px; padding: 4px 6px; background: transparent; box-shadow: none; color: var(--text-muted); }
+.me-segments button:hover { background: var(--background-modifier-hover); box-shadow: none; color: var(--text-normal); }
+/* Looks chosen as soon as the mouse goes down */
+.me-segments button:is([aria-pressed="true"], :active) { background: color-mix(in srgb, var(--interactive-accent) 25%, transparent); color: var(--text-normal); }
+.me-segments button:active { background: color-mix(in srgb, var(--interactive-accent) 45%, transparent); }
+.me-segments span { display: inline-flex; }
+.me-hp-preview { display: grid; grid-template-columns: repeat(4, auto); align-items: center; justify-content: center; gap: 4px 8px; max-height: 40vh; overflow-y: auto; }
+body:not(.is-phone) .me-hp-modal:has(.me-several) { width: 400px; }
+.me-hp-preview.me-several { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+.me-hp-preview .me-segments button { height: 22px; padding: 0 8px; font-size: var(--font-ui-smaller); }
+.me-hp-preview span { display: inline-flex; }
+.me-hp-preview .me-error { font-size: inherit; }
+.me-hp-modal .modal-button-container { margin-top: 0; }
+body:not(.is-phone) .me-status-modal { --prompt-width: 280px; --prompt-max-height: 420px; width: 280px; }
+.me-status-modal .suggestion-item { padding-block: 5px; }
+body:not(.is-phone) .me-finish-modal { width: 480px; }
+.me-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 32px; max-height: 50vh; margin-inline: -6px; padding-inline: 6px; overflow-y: auto; }
+.me-choice-title { margin-bottom: 6px; font-weight: var(--font-semibold); }
+.me-choice label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin-inline: -6px; border-radius: var(--radius-s); }
+.me-choice label:hover { background: var(--background-modifier-hover); }
+.me-choice input[type="checkbox"] { flex: none; margin: 0; }
+.me-choice .me-muted { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.me-bonus { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--background-modifier-border); }
 .me-sum { margin-top: 12px; font-size: var(--font-ui-large); font-weight: var(--font-semibold); }
 
 /* Stat blocks: any callout of the type "statblock". Snippets are loaded later, so they can still change all of this. */

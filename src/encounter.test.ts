@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-	addStatus, budget, concentrationDc, damage, difficulty, Encounter, enterHp, Fighter, firstBlock, freeName, heal, isEnemy, move, newEncounter, newFighter, parse, parseStats,
-	PARTY, place, remove, rename, replaceBlock, reset, serialize, start, statblock, step, toNumber, totalXp, updateParty, withStats,
+	addPlace, freeColor, placeColor, addStatus, assign, budget, concentrationDc, damage, difficulty, Encounter, enterHp, Fighter, firstBlock, freeName, heal, isEnemy, move, newEncounter, newFighter, parse, parseStats,
+	canMove, changeHp, changePlace, isRemark, withRemarks, PARTY, place, remove, rename, replaceBlock, reset, serialize, setKind, start, statblock, step, toNumber, totalXp, updateParty, withStats,
 } from "./encounter";
 
 const BOSS = `# Goblin-Boss
@@ -176,7 +176,7 @@ void test("status without duplicates", () => {
 void test("reset", () => {
 	const e = parse(RUNNING);
 	reset(e, ["Varis", "Wolf"]);
-	assert.equal(serialize(e, "de"), "Gruppe: [[Gruppe Phandalver]]\nSpalten: Raum\n- GK1 [[Goblin-Krieger]] | TP 10/10 | RK 15 | EP 50 | Mod +2 | Raum: B12");
+	assert.equal(serialize(e, "de"), "Gruppe: [[Gruppe Phandalver]]\nSpalten: Raum\n- Varis (Spieler) | Raum: B11\n- GK1 [[Goblin-Krieger]] | TP 10/10 | RK 15 | EP 50 | Mod +2 | Raum: B12");
 });
 
 void test("numbers", () => assert.deepEqual(["1.100", "1,100", "1.1", "", "−2", "12.500.000"].map(toNumber), [1100, 1100, null, null, -2, 12500000]));
@@ -203,4 +203,87 @@ void test("blocks", () => {
 	assert.equal(replaceBlock(note, "encounter", 4, "- a", "- b\n- c"), note.replace("> - a", "> - b\r\n> - c"));
 	assert.equal(replaceBlock("```encounter\n```", "encounter", 0, "", "- b"), "```encounter\n- b\n```");
 	assert.equal(replaceBlock("```encounter\n- x\n```", "encounter", 0, "- a", "- b"), null);
+});
+
+void test("damage, healing and temporary hit points from the dialog", () => {
+	const f = parse("- A | TP 10/12+3").fighters[0];
+	assert.deepEqual([changeHp(f, "damage", 5), f.hp, f.tempHp], [5, 8, 0]);
+	assert.deepEqual([changeHp(f, "heal", 9), f.hp], [0, 12]);
+	assert.deepEqual([changeHp(f, "temp", 4), f.hp, f.tempHp], [0, 12, 4]);
+	changeHp(f, "damage", 99);
+	assert.deepEqual([f.hp, f.tempHp], [0, 0]);
+});
+
+void test("companions belong to a player", () => {
+	const source = "- Varis | TP 34/34\n- Wolf (Begleiter von Varis) | TP 16/16\n- Mosk (Begleiter)";
+	const party = parse(source, "player");
+	assert.deepEqual(party.fighters.map((f) => [f.name, f.owner]), [["Varis", null], ["Wolf", "Varis"], ["Mosk", null]]);
+	assert.equal(serialize(party, "de", "player"), source);
+	assert.equal(serialize(parse(serialize(party, "en", "player"), "player"), "de", "player"), source);
+	assert.equal(parse("- Wolf (Ally of Sir (Bob))").fighters[0].owner, "Sir (Bob)");
+
+	rename(party, party.fighters[0], "Vara");
+	assert.equal(party.fighters[1].owner, "Vara");
+	assign(party, party.fighters[2], party.fighters[0]);
+	assert.deepEqual(party.fighters.map((f) => f.owner), [null, "Vara", "Vara"]);
+	setKind(party, party.fighters[2], "player");
+	assign(party, party.fighters[1], party.fighters[2]);
+	assert.deepEqual(names(party), ["Vara", "Mosk", "Wolf"]);
+	remove(party, party.fighters[1]);
+	assert.equal(party.fighters[1].owner, null);
+});
+void test("companions share the initiative of their player", () => {
+	const wolf = newFighter("Wolf", "ally", { owner: "varis", init: 3 });
+	const e = fight(wolf, player("Ghesh", 15), enemy("G", 15), player("Varis", 15), enemy("H", 9));
+	assert.deepEqual(e.fighters.map((f) => [f.name, f.init]), [["Ghesh", 15], ["Varis", 15], ["Wolf", 15], ["G", 15], ["H", 9]]);
+
+	const get = (name: string) => e.fighters.find((f) => f.name === name) as Fighter;
+	get("Wolf").init = 8; // changing one changes both
+	place(e, get("Wolf"));
+	assert.deepEqual([names(e), get("Varis").init], [["Ghesh", "G", "H", "Varis", "Wolf"], 8]);
+	assert.equal(canMove(e, get("Varis"), 1), false);
+	move(e, get("Varis"), -1);
+	assert.deepEqual(names(e), ["Ghesh", "G", "Varis", "Wolf", "H"]);
+	move(e, get("Wolf"), -1); // the companion may go first
+	assert.deepEqual(names(e), ["Ghesh", "G", "Wolf", "Varis", "H"]);
+	assign(e, get("Wolf"), get("Ghesh"));
+	assert.deepEqual([names(e), get("Wolf").init], [["Ghesh", "Wolf", "G", "Varis", "H"], 15]);
+	e.active = "Ghesh";
+	step(e, 1);
+	assert.equal(e.active, "Wolf"); // still a turn of its own
+});
+
+void test("places", () => {
+	const source = "Orte: An Deck, Unter Deck (türkis)\nRunde: 1\n- ⭐ A (Spieler) | Init 5 | Ort: An Deck\n- B | Init 3 | Ort: Unter Deck\n- C";
+	const e = parse(source);
+	const places = (of: Encounter) => of.places.map((p) => p.name);
+	assert.deepEqual([places(e), e.fighters.map((f) => f.place)], [["An Deck", "Unter Deck"], ["An Deck", "Unter Deck", null]]);
+	assert.equal(serialize(e, "de"), source);
+	assert.equal(serialize(parse(serialize(e, "en")), "de"), source);
+	assert.deepEqual(places(parse("Orte: Hof\n- A | Ort: hof\n- B | Ort: Turm: oben")), ["Hof", "Turm: oben"]);
+	assert.equal(serialize(parse("- A | Ort: x, y"), "de"), "- A | Ort: x, y"); // can't be used, but isn't lost
+
+	assert.deepEqual([addPlace(e, "an deck"), addPlace(e, " "), addPlace(e, "a, b"), addPlace(e, " Mast ")], [null, null, null, "Mast"]);
+	assert.equal(changePlace(e, "An Deck", { name: "Mast", color: null }), false);
+	assert.equal(changePlace(e, "An Deck", { name: "an Deck", color: "#a0522d" }), true);
+	changePlace(e, "Unter Deck", null);
+	assert.deepEqual([places(e), e.fighters.map((f) => f.place)], [["an Deck", "Mast"], ["an Deck", null, null]]);
+	assert.ok(serialize(e, "de").startsWith("Orte: an Deck (#a0522d), Mast (grün)\n"));
+});
+void test("colors of places", () => {
+	const e = parse("Places: Hall (upper), Yard (ROT), Hut (#A0522D), Roof (green)");
+	assert.deepEqual(e.places, [{ name: "Hall (upper)", color: null }, { name: "Yard", color: "red" }, { name: "Hut", color: "#a0522d" }, { name: "Roof", color: "green" }]);
+	assert.equal(serialize(e, "de"), "Orte: Hall (upper), Yard (rot), Hut (#a0522d), Roof (grün)");
+	assert.deepEqual([placeColor(e, "Hall (upper)"), freeColor(e)], ["orange", "pink"]);
+});
+void test("places of the party while planning", () => {
+	const party = parse("- Varis | Stufe 4 | TP 30/34\n- Wolf (Begleiter von Varis) | TP 16/16", "player").fighters;
+	const e = parse("Orte: Hof\n- varis (Spieler) | Ort: Hof\n- Wolf (Begleiter) | TP 5/5\n- G [[Goblin]]");
+	assert.deepEqual(e.fighters.map((f) => isRemark(f, party)), [true, false, false]); // one with values of its own is somebody else
+	const [varis, wolf] = withRemarks(e, party);
+	assert.deepEqual([varis.name, varis.hp, varis.level, varis.place, wolf.place, wolf.owner], ["Varis", 30, 4, "Hof", null, "Varis"]);
+
+	const running = parse("Orte: Hof\nRunde: 2\n- Varis (Spieler) | TP 3/34 | Ort: Hof\n- G | TP 1/7 | Ort: Hof");
+	reset(running, ["Varis"]);
+	assert.equal(serialize(running, "de"), "Orte: Hof\n- Varis (Spieler) | Ort: Hof\n- G | TP 7/7 | Ort: Hof");
 });

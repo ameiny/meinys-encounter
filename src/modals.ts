@@ -1,5 +1,7 @@
-import { App, Component, MarkdownRenderer, Modal, prepareFuzzySearch, SearchResult, SuggestModal, TextComponent, TFile } from "obsidian";
-import { clean, cleanName, Fighter, isDown, signed, toNumber, totalXp, typeOf } from "./encounter";
+import { App, Component, MarkdownRenderer, Modal, prepareFuzzySearch, SearchResult, setIcon, setTooltip, SuggestModal, TextComponent, TFile } from "obsidian";
+import {
+	changeHp, clean, cleanName, copy, Fighter, HpChange, hpText, isDown, ownerOf, Place, PLACE_COLORS, petsOf, signed, toNumber, totalXp, typeOf,
+} from "./encounter";
 import { CONDITIONS, number, t } from "./i18n";
 import type { Note } from "./notes";
 
@@ -7,6 +9,7 @@ export class ConfirmModal extends Modal {
 	constructor(app: App, private title: string, private text: string, private button: string, private confirm: () => void) { super(app); }
 
 	onOpen() {
+		this.modalEl.addClass("me-small-modal");
 		this.titleEl.setText(this.title);
 		this.contentEl.createEl("p", { text: this.text });
 		const row = this.contentEl.createDiv("modal-button-container");
@@ -63,6 +66,67 @@ export class TextModal extends Modal {
 	}
 }
 
+/** Obsidian has no variables for these */
+const OWN_COLORS: Record<string, string> = { brown: "rgb(150, 98, 62)", gray: "rgb(142, 142, 142)", white: "rgb(245, 245, 245)" };
+export const placeCss = (color: string) => (color.startsWith("#") ? color : OWN_COLORS[color] ?? `var(--color-${color})`);
+
+/** Name and color of a place. `submit` returns false if the name can't be used. */
+export class PlaceModal extends Modal {
+	constructor(app: App, private title: string, private place: Place, private submit: (place: Place) => boolean, private remove?: () => void) { super(app); }
+
+	onOpen() {
+		this.modalEl.addClass("me-small-modal", "me-place-modal");
+		this.titleEl.setText(this.title);
+		const text = new TextComponent(this.contentEl).setValue(this.place.name).setPlaceholder(t.placeExample);
+		text.inputEl.setAttribute("aria-label", t.name);
+		const message = this.contentEl.createDiv({ cls: "me-error", attr: { role: "alert" } });
+		let color = this.place.color ?? PLACE_COLORS[0];
+		// Obsidian would show an aria-label as a tooltip between the colors
+		this.contentEl.createSpan({ cls: "me-hidden", text: t.color, attr: { id: "me-place-color" } });
+		const row = this.contentEl.createDiv({ cls: "me-colors", attr: { role: "group", "aria-labelledby": "me-place-color" } });
+		const buttons = PLACE_COLORS.map((name, i) => {
+			const button = row.createEl("button", { attr: { "aria-label": t.colors[i] } });
+			button.setCssProps({ "--me-place": placeCss(name) });
+			button.addEventListener("click", () => {
+				choose(name);
+				text.inputEl.focus(); // so that Enter is all that is left to do
+			});
+			return button;
+		});
+		// Any other color, with the picker of the system
+		const own = row.createEl("label", { cls: "me-own-color", attr: { "aria-label": t.ownColor } });
+		setIcon(own.createSpan(), "pipette");
+		const picker = own.createEl("input", { type: "color" });
+		picker.addEventListener("input", () => choose(picker.value));
+		const choose = (value: string) => {
+			color = value;
+			buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(PLACE_COLORS[i] === color)));
+			const custom = color.startsWith("#");
+			own.toggleClass("is-chosen", custom);
+			if (custom) {
+				picker.value = color;
+				own.setCssProps({ "--me-place": color });
+			}
+		};
+		choose(color);
+		const done = () => {
+			if (this.submit({ name: text.getValue().trim(), color })) this.close();
+			else message.setText(t.placeError);
+		};
+		text.onChange(() => message.empty());
+		onEnter(text.inputEl, done);
+		window.setTimeout(() => text.inputEl.select());
+		const foot = this.contentEl.createDiv("modal-button-container");
+		if (this.remove) {
+			foot.createEl("button", { text: t.remove, cls: "me-remove" }).addEventListener("click", () => {
+				this.close();
+				this.remove?.();
+			});
+		}
+		foot.createEl("button", { text: t.ok, cls: "mod-cta" }).addEventListener("click", done);
+	}
+}
+
 function onEnter(el: HTMLElement, done: () => void) {
 	el.addEventListener("keydown", (e) => {
 		if (e.key !== "Enter" || e.isComposing) return;
@@ -74,6 +138,21 @@ function onEnter(el: HTMLElement, done: () => void) {
 const numberInput = (parent: HTMLElement, label: string, value = "") =>
 	parent.createEl("input", { type: "text", cls: "me-number", value, attr: { inputmode: "numeric", "aria-label": label } });
 
+/** A field with a die in it, for when there is no time to roll by hand */
+function dieInput(row: HTMLElement, label: string) {
+	const box = row.createDiv("me-die");
+	const input = numberInput(box, label);
+	const button = box.createEl("button", { cls: "clickable-icon", attr: { tabindex: "-1" } });
+	setIcon(button, "dices");
+	setTooltip(button, t.roll, { delay: 300 });
+	button.addEventListener("pointerdown", (e) => e.preventDefault()); // the focus stays where it is
+	button.addEventListener("click", () => {
+		input.value = String(1 + Math.floor(Math.random() * 20));
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	return input;
+}
+
 /** Asks for the dice: once per type of enemy, and the result of everyone else */
 export class InitiativeModal extends Modal {
 	constructor(app: App, private fighters: Fighter[], private button: string, private submit: (init: Map<string, number>) => void) { super(app); }
@@ -84,37 +163,55 @@ export class InitiativeModal extends Modal {
 		this.contentEl.createEl("p", { cls: "me-muted", text: t.rollHint });
 		const rows: { names: string[]; value: () => number | null | undefined }[] = [];
 		const table = this.contentEl.createDiv("me-rolls");
+		const inputs: HTMLInputElement[] = [];
+		const head = table.createDiv("me-roll me-roll-head");
+		for (const text of ["", t.d20, t.modifierShort, t.total]) head.createDiv({ text });
 
-		const types = new Map<string, Fighter[]>();
-		for (const f of this.fighters) if (f.kind === "enemy") types.set(typeOf(f), [...(types.get(typeOf(f)) ?? []), f]);
-		for (const f of this.fighters) {
-			if (f.kind === "enemy") continue;
+		const add = (name: string, same: Fighter[]) => {
+			const enemy = same[0].kind === "enemy";
 			const row = table.createDiv("me-roll");
-			row.createDiv({ cls: "me-roll-name", text: f.name });
-			const input = numberInput(row, `${f.name}: ${t.total}`);
-			input.placeholder = t.total;
-			rows.push({ names: [f.name], value: () => (input.value.trim() ? toNumber(input.value) ?? undefined : null) });
-		}
-		for (const [type, same] of types) {
-			const row = table.createDiv("me-roll");
-			row.createDiv({ cls: "me-roll-name", text: same.length > 1 ? `${type} (${same.length}×)` : same[0].name });
-			const die = numberInput(row, `${type}: ${t.d20}`);
-			die.placeholder = t.d20;
-			const mod = numberInput(row, `${type}: ${t.modifier}`, signed(same[0].mod ?? 0));
-			mod.addClass("me-mod");
-			const total = row.createDiv("me-roll-total");
-			const value = () => {
+			row.createDiv({ cls: "me-roll-name", text: enemy && same.length > 1 ? `${name} (${same.length}×)` : same.map((f) => enemy ? name : f.name).join(", ") });
+			const die = dieInput(row, `${name}: ${t.d20}`);
+			const known = same[0].mod;
+			const mod = numberInput(row, `${name}: ${t.modifier}`, known === null ? "" : signed(known));
+			mod.placeholder = "+0";
+			const total = numberInput(row, `${name}: ${t.total}`);
+			const sum = () => {
 				if (!die.value.trim()) return null;
 				const d = toNumber(die.value);
 				const m = mod.value.trim() ? toNumber(mod.value) : 0;
 				return d === null || m === null || d < 1 || d > 20 ? undefined : d + m;
 			};
-			const show = () => total.setText(`= ${value() ?? "–"}`);
-			die.addEventListener("input", show);
-			mod.addEventListener("input", show);
-			show();
-			rows.push({ names: same.map((f) => f.name), value });
+			// Players name their result, the die is only a shortcut: whichever is filled in locks the other.
+			// Tab goes from result to result, or to the die that was rolled.
+			const lock = () => {
+				const rolled = enemy || die.value.trim() !== "";
+				total.readOnly = rolled;
+				total.tabIndex = rolled ? -1 : 0;
+				die.readOnly = mod.readOnly = !rolled && total.value.trim() !== "";
+				die.tabIndex = mod.tabIndex = rolled ? 0 : -1;
+			};
+			if (enemy) total.placeholder = "–";
+			die.addEventListener("input", () => {
+				total.value = String(sum() ?? "");
+				lock();
+			});
+			mod.addEventListener("input", () => { if (die.value.trim()) total.value = String(sum() ?? ""); });
+			total.addEventListener("input", lock);
+			lock();
+			inputs.push(enemy ? die : total);
+			rows.push({
+				names: same.map((f) => f.name),
+				value: () => (die.value.trim() ? sum() : total.value.trim() ? toNumber(total.value) ?? undefined : null),
+			});
+		};
+		const types = new Map<string, Fighter[]>();
+		for (const f of this.fighters) {
+			if (f.kind === "enemy") types.set(typeOf(f), [...(types.get(typeOf(f)) ?? []), f]);
+			// Companions of a player share the player's initiative
+			else if (!ownerOf(this.fighters, f)) add(f.name, [f, ...petsOf(this.fighters, f)]);
 		}
+		types.forEach((same, type) => add(type, same));
 
 		const message = this.contentEl.createDiv({ cls: "me-error", attr: { role: "alert" } });
 		const done = () => {
@@ -128,11 +225,117 @@ export class InitiativeModal extends Modal {
 			this.submit(init);
 		};
 		// Enter goes to the next field, and starts from the last one
-		const inputs = Array.from(table.querySelectorAll<HTMLInputElement>("input:not(.me-mod)"));
-		inputs.forEach((input, i) => onEnter(input, () => (inputs[i + 1] ? inputs[i + 1].focus() : done())));
+		inputs.forEach((input, i) => onEnter(input, () => {
+			const next = inputs.slice(i + 1).find((other) => !other.readOnly);
+			if (next) next.focus();
+			else done();
+		}));
 		table.addEventListener("input", () => message.empty());
 		window.setTimeout(() => inputs[0]?.focus());
 		this.contentEl.createDiv("modal-button-container").createEl("button", { text: this.button, cls: "mod-cta" }).addEventListener("click", done);
+	}
+}
+
+/** A row of buttons of which exactly one is chosen */
+function choice<T>(parent: HTMLElement, options: [T, string, string?][], start: T, changed: (value: T) => void) {
+	const row = parent.createDiv("me-segments");
+	const buttons = options.map(([value, text, icon]) => {
+		const button = row.createEl("button", { attr: { "aria-pressed": String(value === start) } });
+		if (icon) setIcon(button.createSpan(), icon);
+		button.createSpan({ text });
+		button.addEventListener("click", () => {
+			for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+			changed(value);
+		});
+		return button;
+	});
+	return row;
+}
+
+/** Damage, healing or temporary hit points for one or several fighters, with a preview of the result */
+export class HpModal extends Modal {
+	constructor(app: App, private fighters: Fighter[], private submit: (change: HpChange, amounts: number[]) => void) { super(app); }
+
+	onOpen() {
+		const { fighters } = this;
+		const single = fighters.length === 1;
+		this.modalEl.addClass("me-small-modal", "me-hp-modal");
+		this.titleEl.setText(single ? fighters[0].name : t.selected(fighters.length));
+		let change: HpChange = fighters.every((f) => f.hp === 0 && f.kind !== "enemy") ? "heal" : "damage";
+		// Saving throws, resistance and vulnerability differ, so everyone has their own factor
+		const shares = fighters.map(() => 1);
+		const amounts = () => {
+			const n = toNumber(input.value);
+			return n === null || n < 0 ? null : shares.map((share) => Math.floor(n * (change === "damage" ? share : 1)));
+		};
+		const show = () => {
+			for (const row of factors) row.toggleVisibility(change === "damage");
+			message.empty();
+			const all = amounts();
+			fighters.forEach((fighter, i) => {
+				const after = copy(fighter);
+				if (all) changeHp(after, change, all[i]);
+				results[i].setText(hpText(after));
+				results[i].toggleClass("me-error", after.hp === 0);
+			});
+		};
+		const update = () => {
+			show();
+			input.focus();
+		};
+		choice<HpChange>(this.contentEl, [["damage", t.damage, "swords"], ["heal", t.healing, "heart"], ["temp", t.temporary, "shield"]], change, (value) => {
+			change = value;
+			update();
+		});
+		const input = numberInput(this.contentEl, t.amount);
+		input.placeholder = "0";
+		input.addEventListener("input", show);
+		const factors: HTMLElement[] = [];
+		if (single) {
+			factors.push(choice(this.contentEl, [[1, t.normal], [0.5, t.half], [2, t.double]], 1, (value) => {
+				shares[0] = value;
+				update();
+			}));
+		}
+		const preview = this.contentEl.createDiv("me-hp-preview");
+		preview.toggleClass("me-several", !single);
+		const results = fighters.map((fighter, i) => {
+			preview.createSpan({ cls: "me-muted", text: single ? t.hp : fighter.name });
+			preview.createSpan({ text: hpText(fighter) });
+			setIcon(preview.createSpan(), "arrow-right");
+			const result = preview.createEl("strong");
+			if (!single) {
+				// Neither of them pressed is normal damage
+				const row = preview.createDiv("me-segments");
+				const buttons = ([[0.5, t.half], [2, t.double]] as const).map(([value, text]) => {
+					const button = row.createEl("button", { text, attr: { "aria-label": `${fighter.name}: ${text}`, "aria-pressed": "false" } });
+					button.addEventListener("click", () => {
+						const on = shares[i] !== value;
+						shares[i] = on ? value : 1;
+						for (const other of buttons) other.setAttribute("aria-pressed", String(on && other === button));
+						update();
+					});
+					return button;
+				});
+				factors.push(row);
+			}
+			return result;
+		});
+		const message = this.contentEl.createDiv({ cls: "me-error", attr: { role: "alert" } });
+		const done = () => {
+			const all = amounts();
+			if (!all) {
+				message.setText(t.amountError);
+				input.focus();
+				return;
+			}
+			this.close();
+			this.submit(change, all);
+		};
+		onEnter(input, done);
+		show();
+		window.setTimeout(() => input.focus());
+		this.contentEl.createDiv("modal-button-container").createEl("button", { text: t.apply, cls: "mod-cta" }).addEventListener("click", done);
 	}
 }
 
@@ -142,12 +345,14 @@ export class FinishModal extends Modal {
 	constructor(app: App, private fighters: Fighter[], private party: string | null, private submit: (outcome: Outcome) => void) { super(app); }
 
 	onOpen() {
+		this.modalEl.addClass("me-finish-modal");
 		this.titleEl.setText(t.endFight);
+		const lists = this.contentEl.createDiv("me-choices");
 		const choice = (title: string, list: Fighter[], checked: (f: Fighter) => boolean, extra: (f: Fighter) => string) => {
 			const picked = new Set(list.filter(checked));
 			if (!list.length) return picked;
-			this.contentEl.createDiv({ cls: "me-choice-title", text: title });
-			const box = this.contentEl.createDiv("me-choice");
+			const box = lists.createDiv("me-choice");
+			box.createDiv({ cls: "me-choice-title", text: title });
 			for (const f of list) {
 				const label = box.createEl("label");
 				const input = label.createEl("input", { type: "checkbox" });
@@ -256,6 +461,7 @@ export class PartyModal extends SuggestModal<TFile | null> {
 export class StatusModal extends SuggestModal<string> {
 	constructor(app: App, private choose: (status: string) => void) {
 		super(app);
+		this.modalEl.addClass("me-status-modal");
 		this.setPlaceholder(t.statusHint);
 	}
 

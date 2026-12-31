@@ -5,8 +5,8 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 - Enemies come straight from your own notes, in English or German
 - XP and difficulty while you plan
 - Asks for initiative: one d20 per type of enemy, the final result for players
-- Turn order, rounds, hit points, temporary hit points, conditions and your own columns
-- Damage and healing for several targets at once
+- Turn order, rounds, hit points, temporary hit points, conditions, places and your own columns
+- Damage and healing for several targets at once, with half damage for those who made their save
 - Shows the stat block of the enemy whose turn it is
 - Hands out XP and carries the party's hit points over to the next fight
 - Everything is stored as readable text in your notes
@@ -15,7 +15,7 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 
 ## Usage
 
-1. Right-click a folder and choose **New party**: add players and companions with level, AC, HP and XP.
+1. Right-click a folder and choose **New party**: add players and companions with level, AC, HP, initiative modifier and XP.
 2. Right-click a folder and choose **New encounter**: choose the party and add enemies. Type `3 goblin` to add three at once.
 3. **Start fight**: enter the dice, then go on with **Next turn**. There is also a command for it, which you can give a hotkey.
 4. **End fight** (menu): choose who was defeated and who gets XP.
@@ -57,8 +57,9 @@ The German terms (HG, EP, RK, TP) work as well, and so do properties such as `hp
 ````markdown
 ```encounter
 Party: [[My party]]
+Places: On deck (orange), Below deck (#a0522d)
 - 3x [[Goblin Warrior]]
-- [[Goblin Boss]] | HP 30 | XP 300
+- [[Goblin Boss]] | HP 30 | XP 300 | Place: On deck
 ```
 
 ```encounter-enemy
@@ -73,10 +74,12 @@ Abilities: 10, 15, 10, 10, 8, 10
 ```
 
 ```encounter-party
-- Mira | Level 4 | HP 34/34 | AC 15 | XP 2700
-- Wolf (Ally) | HP 11/11 | AC 12
+- Mira | Level 4 | HP 34/34 | AC 15 | XP 2700 | Mod +3
+- Wolf (Ally of Mira) | HP 11/11 | AC 12
 ```
 ````
+
+A companion that belongs to a player (`Ally of Mira`) shares their initiative. `(Ally)` alone rolls separately.
 
 Values after `|` override the stat block. If you rename an enemy's note, change the name in the block too, because Obsidian doesn't update links inside code blocks.
 

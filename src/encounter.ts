@@ -7,6 +7,8 @@ export interface Fighter {
 	/** Unique within its block */
 	name: string;
 	kind: Kind;
+	/** Companions: name of the player they belong to and share the initiative with */
+	owner: string | null;
 	/** Note with the stat block. All enemies with the same link are of the same type. */
 	link: string | null;
 	level: number | null;
@@ -20,13 +22,20 @@ export interface Fighter {
 	/** Initiative modifier */
 	mod: number | null;
 	status: string[];
+	/** One of the places of the encounter */
+	place: string | null;
 	/** Values of the user's own columns */
 	extra: Record<string, string>;
 }
 
+/** `color`: a name from PLACE_COLORS or "#rrggbb"; null if the note doesn't say */
+export interface Place { name: string; color: string | null }
+
 export interface Encounter {
 	party: string | null;
 	columns: string[];
+	/** Where the fight happens, such as "On deck" and "Below deck" */
+	places: Place[];
 	/** 0: still being planned */
 	round: number;
 	/** Name of the fighter whose turn it is */
@@ -44,32 +53,53 @@ export interface Stats { hp: number | null; ac: number | null; xp: number | null
 // ---------- File format ----------
 
 const WORDS = {
-	en: { init: "Init", hp: "HP", ac: "AC", xp: "XP", mod: "Mod", status: "Status", level: "Level", party: "Party", round: "Round", columns: "Columns", result: "Result", player: "Player", ally: "Ally" },
-	de: { init: "Init", hp: "TP", ac: "RK", xp: "EP", mod: "Mod", status: "Status", level: "Stufe", party: "Gruppe", round: "Runde", columns: "Spalten", result: "Ergebnis", player: "Spieler", ally: "Begleiter" },
+	en: { init: "Init", hp: "HP", ac: "AC", xp: "XP", mod: "Mod", status: "Status", level: "Level", party: "Party", round: "Round", columns: "Columns", result: "Result", place: "Place", places: "Places", player: "Player", ally: "Ally", of: "of" },
+	de: { init: "Init", hp: "TP", ac: "RK", xp: "EP", mod: "Mod", status: "Status", level: "Stufe", party: "Gruppe", round: "Runde", columns: "Spalten", result: "Ergebnis", place: "Ort", places: "Orte", player: "Spieler", ally: "Begleiter", of: "von" },
 };
 type Word = keyof typeof WORDS.en;
 
 /** Both languages can always be read, whatever language Obsidian is set to */
 const KNOWN = new Map<string, Word>();
 for (const words of [WORDS.en, WORDS.de]) {
-	for (const [key, word] of Object.entries(words)) KNOWN.set(word.toLowerCase(), key as Word);
+	for (const [key, word] of Object.entries(words)) if (key !== "of") KNOWN.set(word.toLowerCase(), key as Word);
 }
 
 const TURN = "⭐";
 
 export const newFighter = (name: string, kind: Kind, values: Partial<Fighter> = {}): Fighter => ({
-	name, kind, link: null, level: null, init: null, hp: null, maxHp: null, tempHp: 0, ac: null, xp: null, mod: null, status: [], extra: {}, ...values,
+	name, kind, owner: null, link: null, level: null, init: null, hp: null, maxHp: null, tempHp: 0, ac: null, xp: null, mod: null, status: [], place: null, extra: {}, ...values,
 });
 
 export const newEncounter = (party: string | null = null): Encounter => ({
-	party, columns: [], round: 0, active: null, result: null, fighters: [], rest: [],
+	party, columns: [], places: [], round: 0, active: null, result: null, fighters: [], rest: [],
 });
+
+/** "(Spieler)", "(Begleiter)" or "(Begleiter von Varis)" after a name */
+const REMARK = /\s*\((Spieler|Begleiter|Player|Ally)(?:\s+(?:von|of)\s+(\S.*))?\)$/i;
 
 /** Text that can stand in a block without being mistaken for its syntax */
 export const clean = (text: string) => text.replace(/[|[\]`\r\n]+/g, " ").replace(/\s+/g, " ").trim();
-export const cleanName = (text: string) => clean(text.replace(TURN, "")).replace(/^[-*+\s]+/, "").replace(/\s*\((?:Spieler|Begleiter|Player|Ally)\)$/i, "");
+export const cleanName = (text: string) => clean(text.replace(TURN, "")).replace(/^[-*+\s]+/, "").replace(REMARK, "");
 
 export function isColumnName(name: string) { return name !== "" && !/[,:]/.test(name) && !KNOWN.has(name.toLowerCase()); }
+
+/** In the order they are offered */
+export const PLACE_COLORS = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "brown", "gray", "white"];
+const COLOR_WORDS = { en: PLACE_COLORS, de: ["rot", "orange", "gelb", "grün", "türkis", "blau", "lila", "rosa", "braun", "grau", "weiß"] };
+/** Suggested one after the other: easy to tell apart, and those of the kinds of fighters come last */
+const SUGGESTED = ["orange", "green", "pink", "yellow", "purple", "brown", "gray", "white", "cyan", "blue", "red"];
+
+/** "An Deck (orange)", "Below deck (#a0522d)" */
+function parsePlace(text: string): Place {
+	const m = /^(.*\S)\s*\((\p{L}+|#[\da-f]{6})\)$/iu.exec(text.trim());
+	const word = m?.[2].toLowerCase() ?? "";
+	const color = word.startsWith("#") ? word : PLACE_COLORS.find((_, i) => COLOR_WORDS.en[i] === word || COLOR_WORDS.de[i] === word);
+	return m && color ? { name: m[1], color } : { name: text, color: null };
+}
+
+/** A comma separates places from each other */
+const isPlaceName = (name: string) => name !== "" && !name.includes(",");
+const samePlace = (e: Encounter, name: string) => e.places.find((p) => p.name.toLowerCase() === name.toLowerCase())?.name;
 
 /** "1.100" and "1,100" are both 1100 */
 export function toNumber(text: string): number | null {
@@ -98,6 +128,9 @@ function parseValue(f: Fighter, part: string) {
 	} else if (key === "status") {
 		f.status = value.split(",").map((s) => s.trim()).filter(Boolean);
 		return;
+	} else if (key === "place" && isPlaceName(clean(value))) {
+		f.place = clean(value);
+		return;
 	} else if (key === "init" || key === "ac" || key === "xp" || key === "mod" || key === "level") {
 		const n = toNumber(value);
 		if (n !== null || !value.trim()) {
@@ -120,14 +153,13 @@ function parseFighter(text: string, kind: Kind): { fighter: Fighter; count: numb
 	let name = head.replace(TURN, "").trim();
 	const times = /^(\d+)\s*x(?:\s+|$)/i.exec(name);
 	if (times) name = name.slice(times[0].length).trim();
-	const who = /\s*\(([^()]+)\)$/.exec(name);
-	const word = who && KNOWN.get(who[1].toLowerCase());
-	if (who && (word === "player" || word === "ally")) {
-		kind = word;
+	const who = REMARK.exec(name);
+	if (who) {
+		kind = KNOWN.get(who[1].toLowerCase()) as Kind;
 		name = name.slice(0, who.index).trim();
 	}
 	if (!name && !link) return null;
-	const fighter = newFighter(name, kind, { link });
+	const fighter = newFighter(name, kind, { link, owner: (kind === "ally" && who?.[2]?.trim()) || null });
 	for (const part of parts) if (part) parseValue(fighter, part);
 	return { fighter, count: Math.min(50, Math.max(1, Number(times?.[1] ?? 1))), active };
 }
@@ -149,6 +181,10 @@ export function parse(source: string, kind: Kind = "enemy"): Encounter {
 		if (key === "party") e.party = /\[\[([^\]]+)\]\]/.exec(value)?.[1].trim() ?? (value || null);
 		else if (key === "round" && /^\d+$/.test(value)) e.round = Number(value);
 		else if (key === "columns") e.columns = [...new Set(value.split(",").map((s) => s.trim()).filter(isColumnName))];
+		else if (key === "places") for (const text of value.split(",")) {
+			const { name, color } = parsePlace(text);
+			addPlace(e, name, color);
+		}
 		else if (key === "result") e.result = value;
 		else if (/^(gegner|enemies):?$/i.test(line.trim())) continue;
 		else e.rest.push(line);
@@ -167,6 +203,7 @@ export function parse(source: string, kind: Kind = "enemy"): Encounter {
 		}
 	}
 	for (const f of e.fighters) {
+		if (f.place) f.place = samePlace(e, f.place) ?? addPlace(e, f.place, null);
 		for (const [name, value] of Object.entries(f.extra)) if (value && isColumnName(name) && !e.columns.includes(name)) e.columns.push(name);
 	}
 	if (e.round && !e.active) e.active = e.fighters[0]?.name ?? null;
@@ -178,6 +215,7 @@ export function serialize(e: Encounter, lang: Lang, kind: Kind = "enemy"): strin
 	const lines: string[] = [];
 	if (e.party) lines.push(`${w.party}: [[${e.party}]]`);
 	if (e.columns.length) lines.push(`${w.columns}: ${e.columns.join(", ")}`);
+	if (e.places.length) lines.push(`${w.places}: ${e.places.map(({ name, color }) => (color ? `${name} (${COLOR_WORDS[lang][PLACE_COLORS.indexOf(color)] ?? color})` : name)).join(", ")}`);
 	if (e.round) lines.push(`${w.round}: ${e.round}`);
 	if (e.result !== null) lines.push(`${w.result}: ${e.result}`);
 	lines.push(...e.rest);
@@ -185,7 +223,7 @@ export function serialize(e: Encounter, lang: Lang, kind: Kind = "enemy"): strin
 		let head = f.name;
 		if (e.round && e.active === f.name) head = `${TURN} ${head}`;
 		if (f.kind === "player" && kind !== "player") head += ` (${w.player})`;
-		if (f.kind === "ally") head += ` (${w.ally})`;
+		if (f.kind === "ally") head += f.owner ? ` (${w.ally} ${w.of} ${f.owner})` : ` (${w.ally})`;
 		if (f.link) head += ` [[${f.link}]]`;
 		const parts = [head];
 		if (f.level !== null) parts.push(`${w.level} ${f.level}`);
@@ -195,6 +233,7 @@ export function serialize(e: Encounter, lang: Lang, kind: Kind = "enemy"): strin
 		if (f.xp !== null) parts.push(`${w.xp} ${f.xp}`);
 		if (f.mod !== null) parts.push(`${w.mod} ${signed(f.mod)}`);
 		if (f.status.length) parts.push(`${w.status}: ${f.status.join(", ")}`);
+		if (f.place) parts.push(`${w.place}: ${f.place}`);
 		for (const [name, value] of Object.entries(f.extra)) parts.push(value ? `${name}: ${value}` : name);
 		lines.push(`- ${parts.join(" | ")}`);
 	}
@@ -220,8 +259,75 @@ export function rename(e: Encounter, f: Fighter, name: string): boolean {
 	name = cleanName(name);
 	if (!name || e.fighters.some((o) => o !== f && o.name.toLowerCase() === name.toLowerCase())) return false;
 	if (e.active === f.name) e.active = name;
+	for (const pet of petsOf(e.fighters, f)) pet.owner = name;
 	f.name = name;
 	return true;
+}
+
+// ---------- Places ----------
+
+/** The color to show: places written by hand don't need one */
+export const placeColor = (e: Encounter, name: string) => {
+	const at = e.places.findIndex((p) => p.name === name);
+	return e.places[at]?.color ?? SUGGESTED[Math.max(0, at) % SUGGESTED.length];
+};
+/** Suggestion for the next place: a color that isn't in use yet */
+export const freeColor = (e: Encounter) => {
+	const used = e.places.map((p) => placeColor(e, p.name));
+	return SUGGESTED.find((c) => !used.includes(c)) ?? SUGGESTED[e.places.length % SUGGESTED.length];
+};
+
+/** Returns the name as it is kept, or null if it can't be used */
+export function addPlace(e: Encounter, name: string, color: string | null = freeColor(e)): string | null {
+	name = clean(name);
+	if (!isPlaceName(name) || samePlace(e, name)) return null;
+	e.places.push({ name, color });
+	return name;
+}
+
+/** `null` removes the place */
+export function changePlace(e: Encounter, place: string, next: Place | null): boolean {
+	const name = next && clean(next.name);
+	if (next && (!isPlaceName(name ?? "") || ![undefined, place].includes(samePlace(e, name ?? "")))) return false;
+	e.places = e.places.flatMap((p) => (p.name !== place ? [p] : next ? [{ name: clean(next.name), color: next.color }] : []));
+	for (const f of e.fighters) if (f.place === place) f.place = name;
+	return true;
+}
+
+// ---------- The party while planning ----------
+
+/** While planning, a line for a member of the party only says where they are. Everything else is in the party's note. */
+export const isRemark = (f: Fighter, party: Fighter[]) => f.kind !== "enemy" && f.maxHp === null && f.ac === null && !f.link && has(party, f.name);
+
+export function withRemarks(e: Encounter, party: Fighter[]): Fighter[] {
+	return party.map((member) => {
+		const remark = e.fighters.find((f) => isRemark(f, party) && f.name.toLowerCase() === member.name.toLowerCase());
+		return { ...copy(member), place: remark?.place ?? null, extra: { ...member.extra, ...remark?.extra } };
+	});
+}
+
+// ---------- Companions that belong to a player ----------
+
+/** The player a companion belongs to, if that player is there */
+export const ownerOf = (fighters: Fighter[], f: Fighter) =>
+	(f.kind === "ally" && f.owner ? fighters.find((o) => o.kind === "player" && o.name.toLowerCase() === f.owner?.toLowerCase()) : undefined);
+export const petsOf = (fighters: Fighter[], f: Fighter) => fighters.filter((o) => ownerOf(fighters, o) === f);
+
+/** Gives the companion to a player, or to nobody */
+export function assign(e: Encounter, pet: Fighter, owner: Fighter | null) {
+	pet.owner = owner?.name ?? null;
+	if (!owner || !e.fighters.includes(owner)) return;
+	if (e.round) pet.init = owner.init;
+	const others = e.fighters.filter((f) => f !== pet);
+	const group = [owner, ...petsOf(others, owner)];
+	others.splice(Math.max(...group.map((f) => others.indexOf(f))) + 1, 0, pet);
+	e.fighters = others;
+}
+
+export function setKind(e: Encounter, f: Fighter, kind: Kind) {
+	for (const pet of petsOf(e.fighters, f)) pet.owner = null;
+	f.owner = null;
+	f.kind = kind;
 }
 
 // ---------- Stat blocks ----------
@@ -316,17 +422,24 @@ const byInit = (a: Fighter, b: Fighter) => {
 export function start(e: Encounter, fighters: Fighter[]) {
 	e.fighters = fighters.map(copy);
 	for (const f of e.fighters) if (f.maxHp !== null) f.hp ??= f.maxHp;
-	e.fighters.sort(byInit);
+	for (const f of e.fighters) f.init = ownerOf(e.fighters, f)?.init ?? f.init;
+	// Companions act right after the player they belong to
+	const { fighters: all } = e;
+	e.fighters = all.filter((f) => !ownerOf(all, f)).sort(byInit).flatMap((f) => [f, ...petsOf(all, f)]);
 	e.round = 1;
 	e.result = null;
 	e.active = (e.fighters.find((f) => !skipped(f)) ?? e.fighters[0])?.name ?? null;
 }
 
-/** Puts the fighter where the initiative says, without touching the order of the others */
+/** Puts the fighter where the initiative says, without touching the order of the others. A player and their companions stay together. */
 export function place(e: Encounter, f: Fighter) {
-	const others = e.fighters.filter((o) => o !== f);
-	const at = others.findIndex((o) => byInit(f, o) < 0);
-	others.splice(at < 0 ? others.length : at, 0, f);
+	const lead = ownerOf(e.fighters, f) ?? f;
+	const group = e.fighters.filter((o) => o === lead || ownerOf(e.fighters, o) === lead);
+	if (!group.length) group.push(f);
+	for (const o of group) o.init = f.init;
+	const others = e.fighters.filter((o) => !group.includes(o));
+	const at = others.findIndex((o) => byInit(lead, o) < 0);
+	others.splice(at < 0 ? others.length : at, 0, ...group);
 	e.fighters = others;
 }
 
@@ -353,12 +466,15 @@ export function step(e: Encounter, direction: 1 | -1) {
 	}
 }
 
-export function move(e: Encounter, f: Fighter, by: 1 | -1) {
-	const at = e.fighters.indexOf(f);
-	if (at < 0 || !e.fighters[at + by]) return;
-	e.fighters[at] = e.fighters[at + by];
-	e.fighters[at + by] = f;
+/** The order after moving someone up or down, or null at the end of the list. Companions go along with their player. */
+function moved({ fighters }: Encounter, f: Fighter, by: 1 | -1): Fighter[] | null {
+	const group = fighters.filter((o) => o === f || ownerOf(fighters, o) === f);
+	const others = fighters.filter((o) => !group.includes(o));
+	const at = fighters.slice(0, fighters.indexOf(f)).filter((o) => others.includes(o)).length + by;
+	return at < 0 || at > others.length ? null : [...others.slice(0, at), ...group, ...others.slice(at)];
 }
+export const canMove = (e: Encounter, f: Fighter, by: 1 | -1) => moved(e, f, by) !== null;
+export function move(e: Encounter, f: Fighter, by: 1 | -1) { e.fighters = moved(e, f, by) ?? e.fighters; }
 
 export function remove(e: Encounter, f: Fighter) {
 	if (e.round && e.active === f.name) {
@@ -370,6 +486,7 @@ export function remove(e: Encounter, f: Fighter) {
 			e.round = round;
 		}
 	}
+	for (const pet of petsOf(e.fighters, f)) pet.owner = null;
 	e.fighters = e.fighters.filter((o) => o !== f);
 }
 
@@ -383,6 +500,18 @@ export function damage(f: Fighter, amount: number) {
 export function heal(f: Fighter, amount: number) {
 	if (f.hp === null) return;
 	f.hp = Math.min(f.maxHp ?? Infinity, f.hp + amount);
+}
+
+export const hpText = (f: Fighter) => (f.maxHp === null ? "" : `${f.hp ?? f.maxHp}/${f.maxHp}${f.tempHp ? ` +${f.tempHp}` : ""}`);
+
+export type HpChange = "damage" | "heal" | "temp";
+
+/** Returns the damage taken. Temporary hit points don't add up: the new ones replace the old ones. */
+export function changeHp(f: Fighter, change: HpChange, amount: number): number {
+	if (change === "damage") damage(f, amount);
+	else if (change === "heal") heal(f, amount);
+	else f.tempHp = amount;
+	return change === "damage" ? amount : 0;
 }
 
 /** DC to keep up concentration (2024 rules) */
@@ -430,7 +559,10 @@ export function addStatus(f: Fighter, text: string) {
 /** Back to planning: the party is left out, everyone else is healthy again */
 export function reset(e: Encounter, party: string[]) {
 	const members = new Set(party.map((name) => name.toLowerCase()));
-	e.fighters = e.fighters.filter((f) => f.kind === "enemy" || !members.has(f.name.toLowerCase()));
+	const isMember = (f: Fighter) => f.kind !== "enemy" && members.has(f.name.toLowerCase());
+	const remarks = e.fighters.filter((f) => isMember(f) && (f.place || Object.keys(f.extra).length))
+		.map(({ name, kind, owner, place, extra }) => newFighter(name, kind, { owner, place, extra }));
+	e.fighters = [...remarks, ...e.fighters.filter((f) => !isMember(f))];
 	for (const f of e.fighters) {
 		f.init = null;
 		f.hp = f.maxHp;
