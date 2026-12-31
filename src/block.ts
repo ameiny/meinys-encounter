@@ -77,6 +77,7 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 	protected render() {
 		this.containerEl.empty();
 		this.draw(this.containerEl);
+		this.containerEl.toggleClass("me-with-foot", this.containerEl.lastElementChild?.hasClass("me-foot") ?? false);
 	}
 
 	// ---------- Changing ----------
@@ -177,6 +178,7 @@ export abstract class Block<Data> extends MarkdownRenderChild {
 	private input(parent: HTMLElement, edit: NonNullable<Session["edit"]>, label: string, { empty, example, wide, long }: ValueOptions) {
 		// An aria-label would open a tooltip on top of the next line
 		const id = `me-label-${++labels}`;
+		parent.addClass("me-editing");
 		parent.createSpan({ cls: "me-hidden", text: label, attr: { id } });
 		const attr = { "aria-labelledby": id, placeholder: example ?? empty ?? "" };
 		// Both work the same here, but the types of their events can't be combined

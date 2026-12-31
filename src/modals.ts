@@ -310,6 +310,7 @@ export class HpModal extends Modal {
 		}
 		const preview = this.contentEl.createDiv("me-hp-preview");
 		preview.toggleClass("me-several", !single);
+		this.modalEl.toggleClass("me-wide-modal", !single);
 		const results = fighters.map((fighter, i) => {
 			const label = preview.createSpan({ cls: "me-muted" }).createSpan({ text: single ? t.hp : fighter.name });
 			if (single) explainTerm(label);

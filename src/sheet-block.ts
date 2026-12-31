@@ -147,6 +147,7 @@ export class SheetBlock extends Block<Sheet> {
 		const { folded } = this;
 		const callout = root.createDiv({ cls: "callout is-collapsible", attr: { "data-callout": "statblock" } });
 		callout.toggleClass("is-collapsed", folded);
+		root.toggleClass("me-folded", folded);
 		const title = callout.createDiv("callout-title");
 		setIcon(title.createDiv("callout-icon"), "swords");
 		if (this.session.edit?.key === "name") this.value(title, "name", t.name, { wide: true });
@@ -227,6 +228,7 @@ export class SheetBlock extends Block<Sheet> {
 		callout.toggleClass("is-collapsed", !folded);
 		void callout.offsetHeight;
 		callout.toggleClass("is-collapsed", folded);
+		this.containerEl.toggleClass("me-folded", folded);
 		const sliding = slide(content, !folded);
 		if (!folded) return;
 		void sliding.then(() => {
@@ -272,6 +274,7 @@ export class SheetBlock extends Block<Sheet> {
 		row(t.save, (td, i) => {
 			this.value(td, `s:${i}`, `${t.save} ${ABILITIES[lang][i]}`, { text: signed(saves[i]), hint: t.saveHint });
 			if (this.session.edit?.key === `s:${i}`) return;
+			td.addClass("me-with-dot");
 			const on = s.saves[i] === "proficient";
 			const dot = td.createEl("button", { cls: "me-proficient", attr: { "aria-label": t.proficient, "aria-pressed": String(on) } });
 			dot.addEventListener("click", () => this.change((data) => (data.saves[i] = on ? null : "proficient")));

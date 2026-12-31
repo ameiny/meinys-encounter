@@ -220,7 +220,7 @@ export class EncounterBlock extends FighterBlock {
 
 	private drawTable(root: HTMLElement) {
 		const { data, planning, running } = this;
-		const table = root.createDiv("me-scroll").createEl("table", { cls: "me-table" });
+		const table = root.createDiv("me-scroll").createEl("table", { cls: "me-table me-with-kinds" });
 		const titles = table.createTHead().insertRow();
 		// "more": in a second line if there is little room
 		const title = (text: string, col: string) => explainTerm(titles.createEl("th", { attr: { "data-col": col } }).createSpan({ text }));
@@ -236,7 +236,7 @@ export class EncounterBlock extends FighterBlock {
 			title(t.status, "more");
 		}
 		const titleButton = (text: string, open: (e: MouseEvent) => void) => {
-			const button = titles.createEl("th", { attr: { "data-col": "more" } }).createEl("button", { cls: "me-cell me-title-menu", text });
+			const button = titles.createEl("th", { cls: "me-with-menu", attr: { "data-col": "more" } }).createEl("button", { cls: "me-cell me-title-menu", text });
 			setIcon(button.createSpan(), "chevron-down");
 			button.addEventListener("click", open);
 		};
@@ -288,7 +288,6 @@ export class EncounterBlock extends FighterBlock {
 			};
 			const label = f.kind === "enemy" ? t.enemyNote : t[f.kind];
 			const kind = add("kind").createDiv("me-kind");
-			setIcon(kind.createSpan({ attr: { "aria-label": label, role: "img" } }), KIND_ICONS[f.kind]);
 			if (!this.finished) {
 				// Lies on top of the icon, visible when hovered or checked
 				const box = kind.createEl("input", { type: "checkbox", attr: { "aria-label": `${label}: ${t.select(f.name)}` } });
@@ -299,13 +298,18 @@ export class EncounterBlock extends FighterBlock {
 					this.change();
 				});
 			}
+			setIcon(kind.createSpan({ attr: { "aria-label": label, role: "img" } }), KIND_ICONS[f.kind]);
 			if (!planning) cell("init", String(f.init ?? ""), t.init);
 			const name = add("name");
 			this.drawName(name, f);
 			if (member && f.level !== null) name.createSpan({ cls: "me-muted", text: `${t.level} ${f.level}` });
 			const hp = cell("hp", hpText(f), t.hp, planning ? "" : t.hpHint);
 			hp.addClass("me-hp");
-			if (running && f.hp !== null && !this.isEditing(f.name, "hp")) this.icon(hp, "swords", t.changeHp, () => this.askHp([f]));
+			if (running && f.hp !== null && !this.isEditing(f.name, "hp")) {
+				this.icon(hp, "swords", t.changeHp, () => this.askHp([f]));
+				hp.addClass("me-with-tool");
+				table.addClass("me-with-tools");
+			}
 			if (!planning || member) drawBar(hp, f);
 			cell("ac", String(f.ac ?? ""), t.ac);
 			if (planning) {

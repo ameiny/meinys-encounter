@@ -12,7 +12,7 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 - Hands out XP and carries the party's hit points over to the next fight
 - Everything is stored as readable text in your notes
 - English and German
-- No network access, no telemetry
+- No network access, no telemetry. The plugin looks through the notes of your vault only to find enemies and parties, and nothing leaves it.
 
 ## Usage
 

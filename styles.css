@@ -32,7 +32,7 @@
 .me-finished table.me-table td { padding: 5px 8px; }
 .meinys-encounter table.me-table tr > td:first-child { border-inline-start: 3px solid var(--me-kind, transparent); }
 .me-kind { position: relative; width: 18px; margin-inline: 4px 2px; color: var(--me-kind); --icon-size: 18px; }
-.meinys-encounter table.me-table td:has(> .me-kind) { width: 1px; }
+.meinys-encounter table.me-table td[data-col="kind"] { width: 1px; }
 /* Blue tones for the own side. Green is left to the hit points. */
 .meinys-encounter table.me-table tr[data-kind="player"] { --me-kind: color-mix(in srgb, var(--color-blue) 70%, var(--color-cyan)); }
 .meinys-encounter table.me-table tr[data-kind="ally"] { --me-kind: color-mix(in srgb, var(--color-cyan) 80%, var(--color-blue)); }
@@ -49,10 +49,10 @@
 /* Larger area to click and tap */
 .meinys-encounter .me-kind input[type="checkbox"]::before { content: ""; position: absolute; inset: -12px -8px; }
 .meinys-encounter .me-kind input[type="checkbox"]:is(:checked, :focus-visible) { opacity: 1; }
-.me-kind:has(input:is(:checked, :focus-visible)) > span { visibility: hidden; }
+.me-kind input:is(:checked, :focus-visible) ~ span { visibility: hidden; }
 @media (hover: hover) {
 	.meinys-encounter .me-kind input[type="checkbox"]:hover { opacity: 1; }
-	.me-kind:has(input:hover) > span { visibility: hidden; }
+	.me-kind input:hover ~ span { visibility: hidden; }
 }
 .me-name .me-muted { margin-inline-start: 4px; }
 .meinys-encounter button.me-cell { justify-content: flex-start; min-width: 28px; height: 26px; padding: 2px 4px; border: none; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: var(--text-normal); font-size: inherit; font-weight: inherit; cursor: pointer; }
@@ -64,7 +64,7 @@
 .me-plain { padding: 0 4px; }
 .meinys-encounter input.me-input { width: 64px; height: 26px; padding: 2px 4px; font-size: inherit; }
 .meinys-encounter input.me-input.me-wide { width: 130px; }
-.meinys-encounter table.me-table .me-hp:has(> .me-icon) { min-width: 84px; }
+.meinys-encounter table.me-table .me-hp.me-with-tool { min-width: 84px; }
 .me-hp > .me-icon { float: inline-end; color: var(--text-faint); }
 .me-hp > .me-icon:hover { color: var(--text-normal); }
 .me-bar { height: 3px; margin: 0 4px 2px; border-radius: 2px; background: var(--background-modifier-border); overflow: hidden; }
@@ -104,11 +104,11 @@ input.me-number { width: 84px; }
 .cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party, .block-language-encounter-enemy) ~ :is(.embed-actions, .edit-block-button) { top: auto; bottom: 4px; }
 .cm-embed-block .me-foot { padding-inline-end: 28px; }
 /* Without buttons at the bottom, Obsidian's button gets a strip of its own */
-.cm-embed-block .meinys-encounter:not(.me-sheet, :has(> .me-foot:last-child)) { padding-bottom: 40px; }
+.cm-embed-block .meinys-encounter:not(.me-sheet, .me-with-foot) { padding-bottom: 40px; }
 .cm-embed-block > .block-language-encounter ~ :is(.embed-actions, .edit-block-button) { bottom: 8px; }
-.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party):has(.me-foot:last-child) ~ :is(.embed-actions, .edit-block-button) { bottom: 13px; }
+.cm-embed-block > :is(.block-language-encounter, .block-language-encounter-party).me-with-foot ~ :is(.embed-actions, .edit-block-button) { bottom: 13px; }
 .cm-embed-block .me-sheet .is-collapsed .me-right { margin-inline-end: 24px; }
-.cm-embed-block > .block-language-encounter-enemy:has(.is-collapsed) ~ :is(.embed-actions, .edit-block-button) { bottom: calc(50% - 13px); }
+.cm-embed-block > .block-language-encounter-enemy.me-folded ~ :is(.embed-actions, .edit-block-button) { bottom: calc(50% - 13px); }
 
 /* Editable stat block: looks like the callout, which it also uses for its style */
 .meinys-encounter.me-sheet { padding: 0; border: none; background: transparent; font-size: inherit; }
@@ -154,7 +154,7 @@ input.me-number { width: 84px; }
 .me-sheet table { width: auto; }
 .me-sheet td button.me-cell { justify-content: center; }
 /* The dot from character sheets: filled if proficient. The area to hit is larger than the dot. */
-.me-sheet td:has(> .me-proficient) { position: relative; }
+.me-sheet td.me-with-dot { position: relative; }
 .meinys-encounter.me-sheet button.me-proficient { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; display: flex; align-items: center; justify-content: center; width: 14px; height: auto; padding: 0; border: none; background: transparent; box-shadow: none; cursor: pointer; }
 .me-proficient::before { content: ""; width: 7px; height: 7px; border: 1px solid var(--me-sheet-accent); border-radius: 50%; }
 .me-proficient[aria-pressed="true"]::before { background: var(--me-sheet-accent); }
@@ -169,8 +169,8 @@ input.me-number { width: 84px; }
 .me-sheet .me-entry blockquote p { margin: 0.2em 0; }
 
 /* Inputs take the place of the text, so that nothing moves */
-.me-sheet .me-line:has(.me-input) { display: flex; align-items: baseline; }
-.me-sheet .me-line:has(.me-input) > * { flex: none; }
+.me-sheet .me-line.me-editing { display: flex; align-items: baseline; }
+.me-sheet .me-line.me-editing > * { flex: none; }
 .meinys-encounter.me-sheet .me-input { height: 24px; min-height: 0; padding: 0 4px; border: none; border-radius: var(--radius-s); background: rgba(var(--me-sheet-accent-rgb), 0.12); box-shadow: inset 0 0 0 1px rgba(var(--me-sheet-accent-rgb), 0.6); color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; }
 .meinys-encounter.me-sheet .me-input::placeholder { color: var(--text-faint); font-weight: normal; }
 .meinys-encounter.me-sheet input.me-input { width: 56px; max-width: 100%; }
@@ -181,7 +181,7 @@ input.me-number { width: 84px; }
 }
 .meinys-encounter.me-sheet td input.me-input { width: 34px; min-width: 0; height: 22px; padding: 0 2px; text-align: center; }
 .meinys-encounter.me-sheet textarea.me-long { display: block; width: 100%; height: var(--me-height, calc(var(--me-lines, 2) * 1.5em + 8px)); max-height: 60vh; padding: 4px; line-height: 1.5; resize: none; }
-.me-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.me-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 
 .meinys-encounter.me-sheet :is(button, .me-rich):focus-visible { box-shadow: 0 0 0 2px rgba(var(--me-sheet-accent-rgb), 0.6); }
 .cm-embed-block > .block-language-encounter-enemy ~ :is(.embed-actions, .edit-block-button) { --icon-color: var(--me-sheet-accent); color: var(--me-sheet-accent); }
@@ -208,7 +208,7 @@ body:not(.is-phone) .me-initiative { width: 420px; }
 .me-roll input.me-number:read-only { border-color: transparent; background: var(--background-secondary); color: var(--text-muted); cursor: default; }
 .me-roll > input.me-number:last-child { font-weight: var(--font-semibold); color: var(--text-normal); }
 .me-roll input.me-number:read-only:focus { box-shadow: none; }
-.me-die:has(input:read-only) button { visibility: hidden; }
+.me-die input:read-only ~ button { visibility: hidden; }
 .me-die { position: relative; }
 .me-roll .me-die input.me-number { padding-inline-end: 28px; }
 .me-die button { position: absolute; top: 0; bottom: 0; inset-inline-end: 2px; height: auto; margin-block: 3px; padding: 0 4px; background: transparent; box-shadow: none; color: var(--text-faint); }
@@ -224,7 +224,7 @@ body:not(.is-phone) .me-hp-modal { width: 320px; }
 .me-segments button:active { background: color-mix(in srgb, var(--interactive-accent) 45%, transparent); }
 .me-segments span { display: inline-flex; }
 .me-hp-preview { display: grid; grid-template-columns: repeat(4, auto); align-items: center; justify-content: center; gap: 4px 8px; max-height: 40vh; overflow-y: auto; }
-body:not(.is-phone) .me-hp-modal:has(.me-several) { width: 400px; }
+body:not(.is-phone) .me-hp-modal.me-wide-modal { width: 400px; }
 .me-hp-preview.me-several { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
 .me-hp-preview .me-segments button { height: 22px; padding: 0 8px; font-size: var(--font-ui-smaller); }
 .me-hp-preview span { display: inline-flex; }
@@ -353,20 +353,20 @@ body:not(.is-phone) .me-finish-modal { width: 480px; }
 	.me-scroll .me-table tbody + tbody::before { display: block; }
 	/* Further lines are indented like the names */
 	.me-scroll .me-table tr::before { content: ""; order: 1; width: 100%; }
-	.me-scroll .me-table tr:has(> [data-col="kind"]) { padding-inline-start: 28px; }
+	.me-scroll .me-table.me-with-kinds tr { padding-inline-start: 28px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="kind"] { width: 28px; margin-inline-start: -28px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="init"] { width: 28px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="name"] { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 	.meinys-encounter .me-scroll .me-name button.me-cell { height: auto; min-height: 26px; white-space: normal; text-align: start; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="hp"] { width: 66px; min-width: 0; }
-	.meinys-encounter .me-scroll table.me-table:has(.me-hp > .me-icon) tr > [data-col="hp"] { width: 84px; }
+	.meinys-encounter .me-scroll table.me-table.me-with-tools tr > [data-col="hp"] { width: 84px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="ac"] { width: 30px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="level"] { width: 46px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="xp"] { width: 42px; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="menu"] { width: 26px; padding: 0; }
 	.meinys-encounter .me-scroll table.me-table tr > [data-col="more"] { order: 2; max-width: 100%; margin-inline-end: 8px; }
 	/* The cells name their column themselves, so only titles with a menu are left */
-	.meinys-encounter .me-scroll table.me-table tr > :is(th[data-col="more"]:not(:has(button)), td[data-col="more"]:empty) { display: none; }
+	.meinys-encounter .me-scroll table.me-table tr > :is(th[data-col="more"]:not(.me-with-menu), td[data-col="more"]:empty) { display: none; }
 	.meinys-encounter .me-scroll table.me-table td[data-label] { display: flex; align-items: baseline; }
 	.me-scroll td[data-label]::before { content: attr(data-label); padding-inline-start: 4px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 	.me-scroll .me-name > :is(.me-muted, .me-owner) { display: block; height: auto; margin-inline-start: 0; padding: 0 4px; font-size: var(--font-ui-smaller); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
@@ -378,7 +378,7 @@ body:not(.is-phone) .me-finish-modal { width: 480px; }
 	.meinys-encounter.me-sheet .callout table { width: 100%; table-layout: fixed; }
 	.meinys-encounter.me-sheet .callout table tr > :first-child { width: 46px; font-size: var(--font-ui-smaller); }
 	.meinys-encounter.me-sheet table button.me-cell { padding-inline: 0; }
-	.meinys-encounter.me-sheet td:has(> .me-proficient) { padding-inline-start: 10px; }
+	.meinys-encounter.me-sheet td.me-with-dot { padding-inline-start: 10px; }
 	.meinys-encounter.me-sheet button.me-proficient { width: 12px; }
 }
 
@@ -397,7 +397,6 @@ body:not(.is-phone) .me-finish-modal { width: 480px; }
 .is-mobile .me-stats button.clickable-icon.me-attack { width: auto; height: 34px; margin-block: -4px; padding: 6px 12px; }
 .is-phone .me-attack-box { padding-inline: 8px; }
 .is-phone .me-attack-box .me-roll { grid-template-columns: minmax(0, 1fr) 62px 34px 58px; gap: 6px; }
-.is-phone .me-attack-box .me-roll-head { column-gap: 6px; }
 .is-phone .me-attack-box .me-roll-head > div:not(:first-child) { padding-inline-start: 4px; }
 .is-phone .me-attack-box .me-roll-value { padding-inline-start: 4px; }
 .is-phone .me-attack-box .me-roll-name { font-size: var(--font-ui-small); hyphens: auto; overflow-wrap: break-word; }
