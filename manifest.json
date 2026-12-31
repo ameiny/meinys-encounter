@@ -1,7 +1,7 @@
 {
 	"id": "meinys-encounter",
 	"name": "Meinys Encounter",
-	"version": "1.0.1",
+	"version": "1.0.0",
 	"minAppVersion": "1.8.7",
 	"description": "Plan and run D&D encounters inside your notes: initiative, hit points, conditions and XP.",
 	"author": "Meiny",
