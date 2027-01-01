@@ -13,6 +13,9 @@ import { SheetBlock } from "./sheet-block";
 
 type Kind = "encounter" | "party" | "enemy";
 
+/** What can be created, in the order of the menus */
+const NEW: [Kind, string, string][] = [["enemy", t.newEnemyNote, "ghost"], ["encounter", t.newEncounterNote, "swords"], ["party", t.newPartyNote, "users"]];
+
 export default class MeinysEncounter extends Plugin {
 	settings: Settings = readSettings(null);
 	/** Everything that is on screen right now */
@@ -50,6 +53,10 @@ export default class MeinysEncounter extends Plugin {
 				});
 			}
 		});
+		for (const [kind, title, icon] of NEW) {
+			// In the folder that Obsidian uses for new notes
+			this.addRibbonIcon(icon, title, () => this.askNote(kind, this.app.fileManager.getNewFileParent(this.app.workspace.getActiveFile()?.path ?? "")));
+		}
 		this.addCommand({
 			id: "convert-enemy",
 			name: t.cmdConvert,
@@ -79,9 +86,9 @@ export default class MeinysEncounter extends Plugin {
 		});
 		this.registerEvent(this.app.workspace.on("file-menu", (menu, folder) => {
 			if (!(folder instanceof TFolder)) return;
-			menu.addItem((i) => i.setTitle(t.newEnemyNote).setIcon("ghost").setSection("action-primary").onClick(() => this.askNote("enemy", folder)));
-			menu.addItem((i) => i.setTitle(t.newEncounterNote).setIcon("swords").setSection("action-primary").onClick(() => this.askNote("encounter", folder)));
-			menu.addItem((i) => i.setTitle(t.newPartyNote).setIcon("users").setSection("action-primary").onClick(() => this.askNote("party", folder)));
+			for (const [kind, title, icon] of NEW) {
+				menu.addItem((i) => i.setTitle(title).setIcon(icon).setSection("action-primary").onClick(() => this.askNote(kind, folder)));
+			}
 		}));
 		// The section puts them into Obsidian's own submenu "Insert"
 		this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, info) => {
@@ -151,7 +158,7 @@ export default class MeinysEncounter extends Plugin {
 			}
 		};
 		new TextModal(this.app, {
-			title: { encounter: t.newEncounterNote, party: t.newPartyNote, enemy: t.newEnemyNote }[kind],
+			title: NEW.find(([k]) => k === kind)?.[1] ?? "",
 			value: free({ encounter: t.encounterNote, party: t.partyNote, enemy: t.enemyNote }[kind]),
 			error: t.fileNameError,
 			submit: (name) => {

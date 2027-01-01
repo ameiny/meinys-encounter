@@ -288,3 +288,14 @@ void test("places of the party while planning", () => {
 	reset(running, ["Varis"]);
 	assert.equal(serialize(running, "de"), "Orte: Hof\n- Varis (Spieler) | Ort: Hof\n- G | TP 7/7 | Ort: Hof");
 });
+
+void test("players and companions keep the link to their note", () => {
+	const source = "- Balaria [[Balaria]] | Stufe 4 | TP 30/30\n- Fenrir (Begleiter von Balaria) [[Wolf]] | TP 11/11";
+	const party = parse(source, "player");
+	assert.deepEqual(party.fighters.map((f) => [f.name, f.kind, f.link]), [["Balaria", "player", "Balaria"], ["Fenrir", "ally", "Wolf"]]);
+	assert.equal(serialize(party, "de", "player"), source);
+	const fight = parse(serialize(party, "de"));
+	assert.deepEqual(fight.fighters.map((f) => [f.name, f.kind, f.link]), [["Balaria", "player", "Balaria"], ["Fenrir", "ally", "Wolf"]]);
+	updateParty(party, fight.fighters, 50, new Set(["Balaria"]));
+	assert.equal(party.fighters[0].link, "Balaria");
+});

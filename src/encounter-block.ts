@@ -46,7 +46,7 @@ export class EncounterBlock extends FighterBlock {
 	// ---------- Notes this encounter refers to ----------
 
 	private links() {
-		const links = this.data.fighters.map((f) => f.link).filter((l): l is string => l !== null);
+		const links = [...this.data.fighters, ...(this.planning ? this.guests() : [])].map((f) => f.link).filter((l): l is string => l !== null);
 		if (this.data.party) links.push(this.data.party);
 		return [...new Set(links)];
 	}
@@ -54,8 +54,11 @@ export class EncounterBlock extends FighterBlock {
 	private async loadNotes() {
 		const missing = this.links().filter((link) => peek(this.app, link, this.path) === undefined);
 		if (!missing.length) return;
+		const party = this.party();
 		await Promise.all(missing.map((link) => load(this.app, link, this.path)));
 		this.render();
+		// The members of the party have notes of their own
+		if (this.planning && !party && this.party()) await this.loadNotes();
 	}
 
 	private note(link: string | null) { return link ? peek(this.app, link, this.path) : null; }
@@ -333,18 +336,22 @@ export class EncounterBlock extends FighterBlock {
 			this.cell(td, f, "name", f.name, t.name);
 			return;
 		}
-		if (f.link) {
+		const { link } = f;
+		if (link && this.hasStats(f)) {
 			const name = td.createEl("button", { cls: "me-cell", text: f.name, attr: { "aria-label": t.showStats, "aria-expanded": String(this.shown()?.name === f.name) } });
 			name.addEventListener("click", () => this.toggleStats(f));
 			const type = typeOf(f);
 			if (type !== f.name) {
-				const { link } = f;
 				const open = td.createEl("button", { cls: "me-muted me-note-link", text: type, attr: { "aria-label": t.openNote } });
 				open.addEventListener("click", () => this.openNote(link));
 			}
+		} else if (link && this.hasNote(f)) {
+			td.createEl("button", { cls: "me-cell me-name-link", text: f.name, attr: { "aria-label": t.openNote } }).addEventListener("click", () => this.openNote(link));
 		} else {
 			td.createSpan({ cls: "me-plain", text: f.name });
-			if (f.kind === "ally" && f.owner) td.createSpan({ cls: "me-muted", text: t.of(f.owner) });
+		}
+		if (f.kind === "ally" && f.owner) {
+			td.createSpan({ cls: "me-muted", text: t.of(f.owner) });
 		}
 	}
 
@@ -461,7 +468,6 @@ export class EncounterBlock extends FighterBlock {
 		});
 	}
 
-	private openNote(link: string) { void this.app.workspace.openLinkText(link.split("|")[0], this.path, "tab"); }
 
 	private link(parent: HTMLElement, link: string, cls: string) {
 		const a = parent.createEl("a", { cls: `internal-link ${cls}`, text: linkName(link), href: link, attr: { "data-href": link } });
@@ -479,8 +485,11 @@ export class EncounterBlock extends FighterBlock {
 		if (shown === null) return null;
 		const name = shown ?? (this.running ? this.data.active : null);
 		const f = name ? this.find(name) : undefined;
-		return f?.link ? f : null;
+		return f && this.hasStats(f) ? f : null;
 	}
+
+	/** The notes of players are usually about something else */
+	private hasStats(f: Fighter) { return f.link !== null && (f.kind === "enemy" || this.note(f.link)?.enemy === true); }
 
 	private toggleStats(f: Fighter) {
 		// Closing the one of the current turn shouldn't hide the next ones
@@ -607,7 +616,11 @@ export class EncounterBlock extends FighterBlock {
 		if (!own) return;
 		this.showMenu(event, (menu) => {
 			if (this.offers(own)) menu.addItem((i) => i.setTitle(t.doAttack).setIcon("swords").onClick(() => this.askAttack(name)));
-			if (own.link) {
+			if (own.kind !== "enemy") {
+				if (this.hasStats(own)) menu.addItem((i) => i.setTitle(this.shown()?.name === name ? t.hideStats : t.showStats).setIcon("scroll-text").onClick(() => this.toggleStats(own)));
+				this.linkItems(menu, own);
+				menu.addSeparator();
+			} else if (own.link) {
 				const { link } = own;
 				menu.addItem((i) => i.setTitle(this.shown()?.name === name ? t.hideStats : t.showStats).setIcon("scroll-text").onClick(() => this.toggleStats(own)));
 				menu.addItem((i) => i.setTitle(t.openNote).setIcon("file-text").onClick(() => this.openNote(link)));

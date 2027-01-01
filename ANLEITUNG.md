@@ -18,7 +18,7 @@ Spielergruppe und Begegnung sind Codeblöcke in ganz normalen Notizen. Drumherum
 
 ## Anlegen
 
-- **Neue Notiz:** Rechtsklick auf einen Ordner, dann **Neue Begegnung**, **Neuer Gegner** oder **Neue Spielergruppe**.
+- **Neue Notiz:** Rechtsklick auf einen Ordner, dann **Neue Begegnung**, **Neuer Gegner** oder **Neue Spielergruppe**. Oder über die drei Symbole in der linken Leiste: Dann landet die Notiz dort, wo Obsidian neue Notizen anlegt (**Einstellungen > Dateien und Links**). Mit Rechtsklick auf die Leiste blendest du Symbole aus.
 - **In einer vorhandenen Notiz:** Rechtsklick in den Text, dann **Einfügen > Begegnung**, **Gegner** oder **Spielergruppe**. Die Befehlspalette kann das auch.
 
 Neue Begegnungen starten mit der zuletzt gewählten oder angelegten Gruppe.
@@ -26,6 +26,8 @@ Neue Begegnungen starten mit der zuletzt gewählten oder angelegten Gruppe.
 ## Gruppe pflegen
 
 Gruppe anlegen, dann Spieler und Begleiter mit Stufe, RK, TP, Init-Mod. (Initiative-Bonus) und EP eintragen. Der Init-Mod. zählt nur, wenn das Plugin für jemanden würfelt. Fehlt er bei einem Begleiter, gilt der aus seinem gleichnamigen Bogen. `Tab` springt ins nächste Feld. **Lange Rast** füllt alle TP auf.
+
+**Mit Notizen verlinken:** Beim Hinzufügen kannst du einen Namen eintippen oder eine Notiz wählen. Ohne Eingabe stehen dort die Notizen aus demselben Ordner. Wer schon in der Gruppe ist, bekommt die Notiz im Zeilenmenü über **Mit Notiz verlinken …**. Das Notiz-Symbol neben dem Namen öffnet sie, in der Begegnung der Name selbst. Führt der Link eines Begleiters zu einem Gegnerbogen, kannst du diesen im Kampf anzeigen und mit dem Begleiter angreifen.
 
 **Begleiter eines Charakters:** Klick auf „Begleiter“ hinter dem Namen und den Spieler wählen. Beide haben dann immer dieselbe Initiative, und der Begleiter kommt direkt nach seinem Spieler dran. In einem laufenden Kampf geht das im Zeilenmenü mit **Gehört zu …**.
 

@@ -11,6 +11,7 @@ export class PartyBlock extends FighterBlock {
 	}
 
 	protected get kind() { return "player" as const; }
+	protected get near() { return this.path.split("/").slice(0, -1).join("/") || "/"; }
 
 	protected enter(f: Fighter, field: Field, value: string) {
 		if (field !== "hp") return this.enterCommon(f, field, value);
@@ -49,6 +50,8 @@ export class PartyBlock extends FighterBlock {
 				const name = add("name");
 				name.addClass("me-name");
 				this.cell(name, f, "name", f.name, t.name);
+				const { link } = f;
+				if (link && this.hasNote(f) && !this.isEditing(f.name, "name")) this.icon(name, "file-text", t.openNote, () => this.openNote(link)).addClass("me-open-note");
 				if (f.kind === "ally") {
 					const text = f.owner ? t.allyOf(f.owner) : t.ally;
 					name.createEl("button", { cls: "me-cell me-owner", text, attr: { "aria-label": t.belongsTo } })
@@ -90,6 +93,8 @@ export class PartyBlock extends FighterBlock {
 		if (!own) return;
 		const ally = own.kind === "ally";
 		this.showMenu(event, (menu) => {
+			this.linkItems(menu, own);
+			menu.addSeparator();
 			menu.addItem((i) => i.setTitle(ally ? t.makePlayer : t.makeAlly).setIcon("users").onClick(act((f) => setKind(this.data, f, ally ? "player" : "ally"))));
 			if (ally) menu.addItem((i) => i.setTitle(t.belongsTo).setIcon("link").onClick(() => this.ownerMenu(event, own)));
 			if (canMove(this.data, own, -1)) menu.addItem((i) => i.setTitle(t.moveUp).setIcon("arrow-up").onClick(act((f) => move(this.data, f, -1))));

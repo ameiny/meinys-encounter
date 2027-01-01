@@ -58,6 +58,8 @@
 .meinys-encounter button.me-cell { justify-content: flex-start; min-width: 28px; height: 26px; padding: 2px 4px; border: none; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: var(--text-normal); font-size: inherit; font-weight: inherit; cursor: pointer; }
 .meinys-encounter button.me-note-link { display: inline; height: auto; padding: 2px 0; background: transparent; box-shadow: none; color: var(--text-muted); font-weight: inherit; cursor: pointer; }
 .meinys-encounter button.me-note-link:is(:hover, :focus-visible) { color: var(--text-normal); text-decoration: underline; text-underline-offset: 3px; }
+.meinys-encounter button.me-name-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.meinys-encounter .me-open-note { display: inline-flex; color: var(--text-faint); vertical-align: middle; }
 .meinys-encounter button.me-cell:hover { background: var(--background-modifier-hover); }
 .meinys-encounter button.me-owner { color: var(--text-muted); font-size: var(--font-ui-small); }
 .meinys-encounter button.me-cell.me-empty { color: var(--text-faint); }

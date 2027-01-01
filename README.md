@@ -16,7 +16,7 @@ Plan and run D&D encounters inside your [Obsidian](https://obsidian.md) notes. M
 
 ## Usage
 
-1. Right-click a folder and choose **New party**: add players and companions with level, AC, HP, initiative modifier and XP.
+1. Right-click a folder and choose **New party**, or use the icons in the ribbon: add players and companions with level, AC, HP, initiative modifier and XP. Choose their note instead of typing a name to link them.
 2. Right-click a folder and choose **New encounter**: choose the party and add enemies. Type `3 goblin` to add three at once.
 3. **Start fight**: enter the dice, then go on with **Next turn**. There is also a command for it, which you can give a hotkey.
 4. **End fight** (menu): choose who was defeated and who gets XP.

@@ -71,6 +71,8 @@ const indexIn = (lists: string[][], word: string) => {
 export const infoIndex = (label: string) => indexIn([INFOS.en, INFOS.de], label);
 export const sectionIndex = (title: string) => indexIn([SECTIONS.en, SECTIONS.de, SINGULAR.en, SINGULAR.de], title);
 const abilityIndex = (word: string) => indexIn([ABILITIES.en, ABILITIES.de], word);
+/** Written out as well: every name starts with its abbreviation */
+const namedAbility = (word = "") => abilityIndex(word.slice(0, 3));
 
 /** Known names appear in the language of the interface */
 export const infoLabel = (label: string, lang: Lang) => INFOS[lang][infoIndex(label)] ?? label;
@@ -191,19 +193,37 @@ function parseField(s: Sheet, line: string) {
 	const [, label, value] = m;
 	const key = KNOWN.get(label.trim().toLowerCase());
 	if (key === "folded") s.folded = /^(ja|yes)$/i.test(value.trim());
-	else if (key === "xp" || key === "pb") s[key] = toNumber(value);
-	else if (key === "abilities") {
-		const scores = value.split(/[,;]/).map((v) => toNumber(v));
-		s.abilities = s.abilities.map((old, i) => scores[i] ?? old);
+	else if (key === "xp" || key === "pb") {
+		const n = toNumber(value);
+		if (n !== null) s[key] = n;
+		else if (value) s.rest.push(line);
+	} else if (key === "abilities") {
+		// Numbers that were left over from a longer list must not replace the real ones
+		const first = s.abilities.every((n) => n === 10);
+		const lost = value.split(/[,;]/).filter((part, i) => {
+			const [, word, number] = /^\s*(?:(\p{L}{3,}):?\s+)?(\d+)\s*(?:\([+\-−–]?\d+\))?\s*$/u.exec(part) ?? [];
+			const at = word ? namedAbility(word) : first ? i : -1;
+			if (number && at >= 0 && at < 6) s.abilities[at] = Number(number);
+			return part.trim() && !(number && at >= 0 && at < 6);
+		});
+		keepLost(s, label, lost);
 	} else if (key === "saves") {
-		for (const part of value.split(",")) {
-			const save = /^\s*(\S+)\s+([+\-−–]?\d+|geübt|proficient)\s*$/i.exec(part);
-			const at = save ? abilityIndex(save[1]) : -1;
-			if (save && at >= 0) s.saves[at] = toNumber(save[2]) ?? "proficient";
-		}
+		const lost = value.split(/[,;]/).filter((part) => {
+			// Without anything else the name means that they are proficient
+			const save = /^\s*(\p{L}{3,}):?(?:\s+([+\-−–]?\d+|geübt|proficient))?\s*$/iu.exec(part);
+			const at = namedAbility(save?.[1]);
+			if (save && at >= 0) s.saves[at] = toNumber(save[2] ?? "") ?? "proficient";
+			return part.trim() && at < 0;
+		});
+		keepLost(s, label, lost);
 	} else if (key === "name" || key === "init") s[key] = value || null;
 	else if (key) s[key] = value;
 	else s.infos.push({ label: label.trim(), text: value });
+}
+
+/** What we don't understand stays in the note */
+function keepLost(s: Sheet, label: string, parts: string[]) {
+	if (parts.length) s.rest.push(`${label.trim()}: ${parts.map((p) => p.trim()).join(", ")}`);
 }
 
 export function serializeSheet(s: Sheet, lang: Lang): string {

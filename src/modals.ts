@@ -454,6 +454,53 @@ export class EnemyModal extends SuggestModal<EnemyChoice> {
 	onChooseSuggestion(choice: EnemyChoice) { this.choose(choice); }
 }
 
+/** Somebody new, or the note about somebody who is there already */
+export interface PersonChoice { file: TFile | null; name: string }
+
+/** A name for a player or companion, with the notes that could belong to it */
+export class PersonModal extends SuggestModal<PersonChoice> {
+	/**
+	 * `near`: the folder whose notes are offered first
+	 * `free`: whether a name can still be used; without it only notes can be chosen
+	 */
+	constructor(app: App, private options: { hint: string; query?: string; near: string | null; not: string; free?: (name: string) => boolean; choose: (choice: PersonChoice) => void }) {
+		super(app);
+		this.limit = 100;
+		this.setPlaceholder(options.hint);
+	}
+
+	onOpen() {
+		void super.onOpen();
+		const { query } = this.options;
+		if (!query) return;
+		this.inputEl.value = query;
+		this.inputEl.dispatchEvent(new Event("input"));
+		this.inputEl.select();
+	}
+
+	getSuggestions(query: string): PersonChoice[] {
+		const { near, not, free } = this.options;
+		const wanted = query.trim().toLowerCase();
+		const isNear = (file: TFile) => near !== null && file.parent?.path === near;
+		// Without a name only the notes next to this one, as the whole vault would be too much
+		const found = this.app.vault.getMarkdownFiles()
+			.filter((f) => f.path !== not && (wanted ? f.basename.toLowerCase().includes(wanted) : isNear(f)) && (!free || free(f.basename)))
+			.sort((a, b) => Number(b.basename.toLowerCase() === wanted) - Number(a.basename.toLowerCase() === wanted) || Number(isNear(b)) - Number(isNear(a)) || a.basename.localeCompare(b.basename))
+			.map((file): PersonChoice => ({ file, name: file.basename }));
+		const name = cleanName(query);
+		this.emptyStateText = name && free && !free(name) ? t.nameTaken(name) : wanted ? t.noNote : "";
+		if (name && free?.(name)) found.splice(found[0]?.name.toLowerCase().startsWith(wanted) ? 1 : 0, 0, { file: null, name });
+		return found;
+	}
+
+	renderSuggestion({ file, name }: PersonChoice, el: HTMLElement) {
+		el.createDiv({ text: file ? name : t.withoutLink(name) });
+		if (file) el.createEl("small", { cls: "me-muted", text: file.parent?.path ?? "" });
+	}
+
+	onChooseSuggestion(choice: PersonChoice) { this.options.choose(choice); }
+}
+
 /** null stands for a new party */
 export class PartyModal extends SuggestModal<TFile | null> {
 	constructor(app: App, private files: TFile[], private choose: (file: TFile | null) => void) {

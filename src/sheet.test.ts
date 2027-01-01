@@ -131,3 +131,18 @@ void test("every term is explained in both languages", () => {
 	assert.equal(INLINE.exec("(200 EP; +2 ÜB)")?.[2], "EP");
 	assert.equal(INLINE.exec("REP EPOS"), null);
 });
+
+void test("values are read in other spellings, and nothing gets lost", () => {
+	const s = parseSheet("Attribute: STÄ 16 (+3), Dex: 12, KON 14, 10, 11, CHA 13\nRettungswürfe: STÄ, Konstitution, WEI +4, Glück +1\nEP: viel");
+	assert.deepEqual(s.abilities, [16, 12, 14, 10, 11, 13]);
+	assert.deepEqual(s.saves, ["proficient", null, "proficient", null, 4, null]);
+	const text = serializeSheet(s, "de");
+	assert.match(text, /^Rettungswürfe: STÄ geübt, KON geübt, WEI \+4$/m);
+	assert.match(text, /^Rettungswürfe: Glück \+1$/m);
+	assert.match(text, /^EP: viel$/m);
+	assert.equal(serializeSheet(parseSheet(text), "de"), text, "stays the same");
+	assert.deepEqual(parseSheet("Abilities: 8, 15, x, 10, 8, 8").rest, ["Abilities: x"]);
+	const long = parseSheet(serializeSheet(parseSheet("Abilities: 8, 15, 10, 10, 8, 8, 99"), "en"));
+	assert.deepEqual([long.abilities[0], long.rest], [8, ["Abilities: 99"]]);
+	assert.equal(parseSheet("EP: 50\nEP: viel").xp, 50);
+});

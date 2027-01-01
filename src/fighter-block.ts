@@ -1,7 +1,9 @@
+import { Menu } from "obsidian";
 import { Block } from "./block";
 import { assign, clean, cleanName, Encounter, Fighter, freeName, Kind, newFighter, parse, place, rename, serialize, toNumber } from "./encounter";
 import { lang, t } from "./i18n";
-import { TextModal } from "./modals";
+import { PersonModal } from "./modals";
+import { resolve } from "./notes";
 
 export type Field = "name" | "init" | "hp" | "ac" | "xp" | "mod" | "level" | `x:${string}`;
 
@@ -90,18 +92,42 @@ export abstract class FighterBlock extends Block<Encounter> {
 	/** Whose names are taken */
 	protected everyone() { return this.data.fighters; }
 
+	/** The folder in which notes about players are likely to be */
+	protected get near(): string | null { return null; }
+
 	protected askName(kind: Kind) {
-		new TextModal(this.app, {
-			title: kind === "player" ? t.newPlayer : t.newAlly,
-			error: t.nameError,
-			submit: (value) => {
-				const name = cleanName(value);
-				if (!name || freeName(this.everyone(), name, false) !== name) return false;
-				const f = newFighter(name, kind);
+		new PersonModal(this.app, {
+			hint: kind === "player" ? t.playerHint : t.allyHint,
+			near: this.near,
+			not: this.path,
+			free: (name) => cleanName(name) === name && freeName(this.everyone(), name, false) === name,
+			choose: ({ file, name }) => {
+				const f = newFighter(name, kind, { link: file && this.app.metadataCache.fileToLinktext(file, this.path) });
 				this.change((e) => { e.fighters.push(f); });
 				this.edit(name, this.data.round ? "init" : this.kind === "enemy" ? "hp" : kind === "player" ? "level" : "ac");
-				return true;
 			},
 		}).open();
+	}
+
+	// ---------- Notes about players and companions ----------
+
+	/** Whether the note still exists */
+	protected hasNote(f: Fighter) { return f.link !== null && resolve(this.app, f.link, this.path) !== null; }
+	protected openNote(link: string) { void this.app.workspace.openLinkText(link.split("|")[0], this.path, "tab"); }
+
+	protected linkItems(menu: Menu, f: Fighter) {
+		const { name, link } = f;
+		const set = (next: string | null) => this.change(() => {
+			const own = this.find(name);
+			if (own) own.link = next;
+		});
+		if (link && this.hasNote(f)) menu.addItem((i) => i.setTitle(t.openNote).setIcon("file-text").onClick(() => this.openNote(link)));
+		else {
+			menu.addItem((i) => i.setTitle(t.linkNote).setIcon("link").onClick(() => new PersonModal(this.app, {
+				hint: t.linkHint(name), query: name, near: this.near, not: this.path,
+				choose: ({ file }) => set(file && this.app.metadataCache.fileToLinktext(file, this.path)),
+			}).open()));
+		}
+		if (link) menu.addItem((i) => i.setTitle(t.unlinkNote).setIcon("unlink").onClick(() => set(null)));
 	}
 }
